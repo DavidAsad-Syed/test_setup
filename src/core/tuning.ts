@@ -55,16 +55,22 @@ export const MAX_PRESS_AGE = 0.3;
 /** After a swing in the air, how long no stroke can start (R9). */
 export const RECOVERY_TIME = 0.4;
 
-/** The ball launcher: a random value is drawn in each [min, max]. */
-export const LAUNCHER = {
-  height: 1.1,
-  z: -1.5,
-  x: [-0.5, 0.5],
-  /** Where the ball bounces on the player's side. */
-  targetX: [-0.6, 0.6],
-  targetZ: [0.8, 1.1],
-  speed: [3, 3.5],
+/** Where the ball waits for a serve, from the feet of the server as that side sees itself. */
+export const HELD_BALL = { x: 0.2, y: 1, z: -0.4 } as const;
+
+/** Highest forward speed of a serve. A serve has the spin of its stroke, see `STROKES`. */
+export const SERVE_SPEEDS = { drive: 7, topspin: 4, slice: 7.5 } as const;
+
+/**
+ * The bot's serve is drawn among these, `delay` seconds after it gets the ball. Not to a short zone: the
+ * ball bounces twice before the player can reach it.
+ */
+export const BOT_SERVE = {
+  delay: 1,
+  strokes: ['drive', 'slice', 'topspin'],
+  sides: ['left', 'centre', 'right'],
+  depths: ['middle', 'long'],
 } as const;
 
-/** Pause between the end of a ball and the next one. */
-export const NEXT_BALL_DELAY = 0.8;
+/** Pause between the end of a rally and the next serve: the time to read why it ended. */
+export const NEXT_SERVE_DELAY = 1.5;

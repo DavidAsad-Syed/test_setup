@@ -18,7 +18,7 @@ export function createLoop(
   bot: BotSource,
   random: Random,
 ): (now: number) => MatchState {
-  let state = createMatch(random);
+  let state = createMatch();
   let last: number | undefined;
   let remainder = 0;
 

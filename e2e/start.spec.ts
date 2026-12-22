@@ -45,7 +45,7 @@ test('without WebGL the page says so', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('needs WebGL');
 });
 
-test('R10: the arrows move the player, without any error', async ({ page }) => {
+test('R15: D serves, then the arrows move the player, without any error', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto('/');
   await expect(page.locator('canvas')).toBeVisible();
@@ -64,7 +64,11 @@ test('R10: the arrows move the player, without any error', async ({ page }) => {
     expect(await corner()).toBe(before);
   }).toPass();
 
+  // While the serve waits, the arrows only aim.
   await page.keyboard.down('ArrowLeft');
+  await page.waitForTimeout(500);
+  expect(await corner()).toBe(before);
+  await page.keyboard.press('KeyD');
   await expect.poll(corner).not.toBe(before);
   expect(errors).toEqual([]);
 });

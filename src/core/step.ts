@@ -1,155 +1,120 @@
-import { opponent, stepBall, type Ball, type BallEvent, type Side, type Vec3 } from './ball';
-import type { Inputs, PlayerInput, Stroke } from './input';
-import { launchBall } from './launcher';
+import { opponent, stepBall, type Ball, type Side } from './ball';
+import { IDLE, type Inputs } from './input';
+import { afterEvent, shotBy, type Rally, type Serve } from './rally';
 import type { Random } from './random';
+import { addPoint, newSet, serverOf, winnerOf, type Score } from './score';
+import { ballInHand, drawBotServe, strikeServe } from './serve';
+import { moveSide, READY, walkToStart, type SideState } from './side';
 import { strike, withinReach } from './stroke';
-import { PLAYER_AREA, seenFrom, START_POSITION } from './table';
-import { NEXT_BALL_DELAY, PLAYER_SPEED, PREPARATION_TIME, RECOVERY_TIME } from './tuning';
-import type { Zone } from './zones';
-
-export type Action =
-  | { type: 'ready' }
-  | { type: 'preparing'; stroke: Stroke; timeLeft: number }
-  | { type: 'recovering'; timeLeft: number };
-
-export type SideState = Readonly<{
-  /** Where the feet are. */
-  position: Vec3;
-  action: Action;
-  /**
-   * The zone this side aims at while it prepares a stroke, then the target of its ball until the other
-   * side hits it or the rally is over.
-   */
-  target: Zone | null;
-}>;
-
-/** Who lost the rally and why (R6). `timeLeft` is the pause before the next ball. */
-export type RallyEnd = Readonly<{
-  loser: Side;
-  reason: 'net' | 'out' | 'double bounce' | 'missed';
-  timeLeft: number;
-}>;
-
-export type Rally = Readonly<{
-  /** The side that sent the ball. The launcher sends it for the bot. */
-  hitter: Side;
-  /** Whether that shot has bounced on the other side, which can then hit it. */
-  bounced: boolean;
-  /** Whether that shot touched the net before it bounced there. */
-  netTouched: boolean;
-  /** Null while the ball is in play. */
-  end: RallyEnd | null;
-}>;
+import { seenFrom, START_POSITION } from './table';
+import { BOT_SERVE, NEXT_SERVE_DELAY } from './tuning';
 
 export type MatchState = Readonly<{
   sides: Readonly<Record<Side, SideState>>;
   ball: Ball;
   rally: Rally;
+  /** It also gives the server and the winner: no rally starts once there is one. */
+  score: Score;
 }>;
-
-const READY: Action = { type: 'ready' };
 
 /** Whether `side` is hitting the ball, just did, or is about to. */
 export function isSwinging({ sides, rally }: MatchState, side: Side): boolean {
-  if (rally.end) return false;
+  if (rally.end || rally.serve?.type === 'held') return false;
   if (rally.hitter === side) return !rally.bounced;
   return rally.bounced && sides[side].action.type === 'preparing';
 }
 
-export function createMatch(random: Random): MatchState {
+/** A set that starts at `score`: the first server holds the ball. */
+export function createMatch(score = newSet()): MatchState {
   const start = (side: Side): SideState => ({
     position: seenFrom(side, START_POSITION),
     action: READY,
     target: null,
   });
-  return {
-    sides: { player: start('player'), bot: start('bot') },
-    ball: launchBall(random),
-    rally: shotBy('bot'),
+  return startRally({ player: start('player'), bot: start('bot') }, score);
+}
+
+/** Gives the ball to the server. A stroke prepared before does not count, or it would serve at once. */
+function startRally({ player, bot }: MatchState['sides'], score: Score): MatchState {
+  const server = serverOf(score);
+  const sides = {
+    player: { ...player, action: READY, target: null },
+    bot: { ...bot, action: READY, target: null },
   };
+  const ball = turned(server, ballInHand(seenFrom(server, sides[server].position)));
+  return { sides, ball, rally: shotBy(server, { type: 'held', time: 0 }), score };
 }
 
 /** The state after `dt` seconds. */
-export function step(state: MatchState, inputs: Inputs, dt: number, random: Random): MatchState {
-  const { sides, ball, rally } = moveBall(state, dt, random);
+export function step(before: MatchState, inputs: Inputs, dt: number, random: Random): MatchState {
+  const pauseIsOver = (before.rally.end?.age ?? 0) >= NEXT_SERVE_DELAY;
+  const startsRally = pauseIsOver && !winnerOf(before.score);
+  const state = startsRally ? startRally(before.sides, before.score) : before;
+  const { serve } = state.rally;
+  if (serve?.type === 'held') return holdServe(state, serve.time + dt, inputs, dt, random);
+  const { sides, ball, rally, score } = moveBall(state, dt);
   const moved = {
     player: moveSide('player', sides.player, inputs.player, dt),
     bot: moveSide('bot', sides.bot, inputs.bot, dt),
   };
-  return hitWhenPossible({ sides: moved, ball, rally }, inputs);
+  return hitWhenPossible({ sides: moved, ball, rally, score }, inputs);
 }
 
-function moveSide(side: Side, state: SideState, input: PlayerInput, dt: number): SideState {
-  let action = afterTime(state.action, dt);
-  if (action.type === 'ready' && input.stroke) {
-    action = { type: 'preparing', stroke: input.stroke, timeLeft: PREPARATION_TIME };
-  }
-  if (action.type === 'preparing') return { ...state, action, target: input.aim };
-  const swungInTheAir = state.action.type === 'preparing';
-  return {
-    position: seenFrom(side, walk(seenFrom(side, state.position), input.move, dt)),
-    action,
-    target: swungInTheAir ? null : state.target,
+/**
+ * R15: the server goes back to the start position with the ball in hand, and serves from there with the
+ * first stroke asked for. The arrows only aim. The bot's serve is drawn here, whatever its input.
+ */
+function holdServe(
+  state: MatchState,
+  time: number,
+  inputs: Inputs,
+  dt: number,
+  random: Random,
+): MatchState {
+  const side = state.rally.hitter;
+  const receiver = opponent(side);
+  let input = inputs[side];
+  if (side === 'bot') input = time < BOT_SERVE.delay ? IDLE : drawBotServe(random);
+
+  const from = seenFrom(side, state.sides[side].position);
+  const position = walkToStart(from, dt);
+  const { action } = moveSide(side, state.sides[side], input, dt);
+  const server = { position: seenFrom(side, position), action, target: input.aim };
+  const held = ballInHand(position);
+  const waiting: MatchState = {
+    ...state,
+    sides: {
+      ...state.sides,
+      [side]: server,
+      [receiver]: moveSide(receiver, state.sides[receiver], inputs[receiver], dt),
+    },
+    ball: turned(side, held),
+    rally: shotBy(side, { type: 'held', time }),
   };
+  const inPlace = position.x === START_POSITION.x && position.z === START_POSITION.z;
+  if (action.type !== 'preparing' || !inPlace) return waiting;
+  const sent = strikeServe(held.position, action.stroke, input.aim);
+  return send(waiting, side, sent, { type: 'struck' });
 }
 
-function afterTime(action: Action, dt: number): Action {
-  if (action.type === 'ready') return action;
-  const timeLeft = action.timeLeft - dt;
-  if (timeLeft > 0) return { ...action, timeLeft };
-  return action.type === 'preparing' ? { type: 'recovering', timeLeft: RECOVERY_TIME } : READY;
-}
-
-/** `position` is as the side that walks sees it, like `move`. */
-function walk({ x, y, z }: Vec3, move: PlayerInput['move'], dt: number): Vec3 {
-  // Not faster in diagonal.
-  const distance = (PLAYER_SPEED * dt) / Math.max(1, Math.hypot(move.x, move.z));
-  const { minX, maxX, minZ, maxZ } = PLAYER_AREA;
-  return {
-    x: Math.min(Math.max(x + move.x * distance, minX), maxX),
-    y,
-    z: Math.min(Math.max(z + move.z * distance, minZ), maxZ),
-  };
-}
-
-function moveBall(state: MatchState, dt: number, random: Random): MatchState {
-  const { sides, rally } = state;
+/** Moves the ball, and gives the point when the rally ends. */
+function moveBall(state: MatchState, dt: number): MatchState {
+  const { sides, rally, score } = state;
   if (rally.end) {
-    const timeLeft = rally.end.timeLeft - dt;
-    if (timeLeft <= 0) return { sides, ball: launchBall(random), rally: shotBy('bot') };
-    const ball = stepBall(state.ball, dt).ball;
-    return { sides, ball, rally: { ...rally, end: { ...rally.end, timeLeft } } };
+    const age = rally.end.age + dt;
+    const { ball } = stepBall(state.ball, dt);
+    return { sides, ball, rally: { ...rally, end: { ...rally.end, age } }, score };
   }
   const { ball, events } = stepBall(state.ball, dt);
   const next = events.reduce((before, event) => afterEvent(before, event, ball), rally);
-  if (!next.end) return { sides, ball, rally: next };
-  const player = { ...sides.player, target: null };
-  return { sides: { player, bot: { ...sides.bot, target: null } }, ball, rally: next };
-}
-
-const shotBy = (hitter: Side): Rally => ({
-  hitter,
-  bounced: false,
-  netTouched: false,
-  end: null,
-});
-
-/** `ball` is the ball after the event. */
-function afterEvent(rally: Rally, event: BallEvent, ball: Ball): Rally {
-  if (rally.end) return rally;
-  const { hitter, bounced } = rally;
-  if (event.type === 'net') return bounced ? rally : { ...rally, netTouched: true };
-  const onReceiverSide = event.type === 'bounce' && event.side !== hitter;
-  if (onReceiverSide && !bounced) return { ...rally, bounced: true };
-
-  const end = (loser: Side, reason: RallyEnd['reason']): Rally => ({
-    ...rally,
-    end: { loser, reason, timeLeft: NEXT_BALL_DELAY },
-  });
-  if (bounced) return end(opponent(hitter), onReceiverSide ? 'double bounce' : 'missed');
-  // A ball that clips the net, crosses it and lands too far is out.
-  const crossed = seenFrom(hitter, ball.position).z < 0;
-  return end(hitter, rally.netTouched && !crossed ? 'net' : 'out');
+  if (!next.end) return { sides, ball, rally: next, score };
+  const { loser } = next.end;
+  return {
+    sides: { player: { ...sides.player, target: null }, bot: { ...sides.bot, target: null } },
+    ball,
+    rally: next,
+    score: loser ? addPoint(score, opponent(loser)) : score,
+  };
 }
 
 /** R7, R9: a prepared stroke hits the ball once it has bounced on its side and is in reach. */
@@ -165,21 +130,31 @@ function hitWhenPossible(state: MatchState, inputs: Inputs): MatchState {
     withinReach(seenFrom(side, position), contact);
   if (!canHit) return state;
 
-  const sent = strike(contact, action.stroke, inputs[side].aim);
-  const other = sides[rally.hitter];
+  return send(state, side, strike(contact, action.stroke, inputs[side].aim));
+}
+
+/** `side` sends the ball: `sent` is as that side sees it. */
+function send(state: MatchState, side: Side, sent: Ball, serve: Serve | null = null): MatchState {
+  const { sides } = state;
+  const receiver = opponent(side);
+  const other = sides[receiver];
   // The ball no longer goes to the target of the other side, which can already aim its next stroke.
   const otherTarget = other.action.type === 'preparing' ? other.target : null;
   return {
+    ...state,
     sides: {
       ...sides,
       [side]: { ...sides[side], action: READY },
-      [rally.hitter]: { ...other, target: otherTarget },
+      [receiver]: { ...other, target: otherTarget },
     },
-    ball: {
-      position: seenFrom(side, sent.position),
-      velocity: seenFrom(side, sent.velocity),
-      spin: seenFrom(side, sent.spin),
-    },
-    rally: shotBy(side),
+    ball: turned(side, sent),
+    rally: shotBy(side, serve),
   };
 }
+
+/** A ball as `side` sees it, or back in the coordinates of the table. */
+const turned = (side: Side, { position, velocity, spin }: Ball): Ball => ({
+  position: seenFrom(side, position),
+  velocity: seenFrom(side, velocity),
+  spin: seenFrom(side, spin),
+});

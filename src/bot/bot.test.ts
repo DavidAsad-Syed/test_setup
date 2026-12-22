@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { stepBall, type Vec3 } from '../core/ball';
 import { STEP } from '../core/clock';
 import { IDLE, type PlayerInput, type Stroke } from '../core/input';
+import { shotBy } from '../core/rally';
 import { createRandom } from '../core/random';
+import { newSet, winnerOf } from '../core/score';
 import { createMatch, step, type MatchState } from '../core/step';
 import { strike, withinReach } from '../core/stroke';
 import { PLAYER_AREA, seenFrom, START_POSITION } from '../core/table';
@@ -13,7 +15,7 @@ import { NORMAL, type Level } from './tuning';
 
 const STROKES: Stroke[] = ['drive', 'topspin', 'slice'];
 const FLAWLESS: Level = { ...NORMAL, reactionTime: 0, aimingError: 0 };
-const start = createMatch(createRandom(1));
+const start = createMatch();
 const feetOf = ({ sides }: MatchState) => seenFrom('bot', sides.bot.position);
 
 /** The player has just hit the ball towards a zone, with the bot at its start position. */
@@ -21,7 +23,7 @@ function hitTo(aim: Zone, stroke: Stroke = 'drive'): MatchState {
   return {
     ...start,
     ball: strike({ x: 0, y: 1, z: 1.6 }, stroke, aim),
-    rally: { hitter: 'player', bounced: false, netTouched: false, end: null },
+    rally: shotBy('player'),
   };
 }
 
@@ -43,12 +45,15 @@ function isReachable(state: MatchState): boolean {
   const { minX, maxX, minZ, maxZ } = PLAYER_AREA;
   const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
   let ball = state.ball;
-  let bounces = 0;
+  let bounced = false;
   for (let time = STEP; time < 3; time += STEP) {
     const next = stepBall(ball, STEP);
     ball = next.ball;
-    bounces += next.events.length;
-    if (bounces > 1) return false;
+    for (const event of next.events) {
+      const onItsSide = event.type === 'bounce' && event.side === 'bot';
+      if (event.type === 'floor' || (bounced && onItsSide)) return false;
+      bounced ||= onItsSide;
+    }
     const { x, y, z } = seenFrom('bot', ball.position);
     const place = {
       x: clamp(clamp(feet.x, x - 0.49, x + 0.49), minX, maxX),
@@ -56,12 +61,12 @@ function isReachable(state: MatchState): boolean {
       z: clamp(clamp(feet.z, z - 0.24, z + 0.44), minZ, maxZ),
     };
     const walk = Math.hypot(place.x - feet.x, place.z - feet.z) / PLAYER_SPEED;
-    if (bounces === 1 && walk <= time && withinReach(place, { x, y, z })) return true;
+    if (bounced && walk <= time && withinReach(place, { x, y, z })) return true;
   }
   return false;
 }
 
-/** Rallies against a player who is always under the ball, and plays any stroke to any zone. */
+/** Sets against a player who is always under the ball, and plays any stroke to any zone. */
 function rally(level: Level, seconds: number, seed: number) {
   const random = createRandom(seed);
   const choices = createRandom(seed + 1);
@@ -74,26 +79,34 @@ function rally(level: Level, seconds: number, seed: number) {
     zones: new Set<string>(),
     places: [] as Vec3[],
   };
-  let state = createMatch(random);
+  let state = createMatch();
   let input: PlayerInput = { ...IDLE, aim: pick(ZONES), stroke: pick(STROKES) };
   let reachable = false;
   for (let i = 0; i < seconds / STEP; i++) {
     const { x, z } = state.ball.position;
     const player = { ...state.sides.player, position: { x, y: 0, z: Math.max(z, 1.7) } };
-    const waiting = state.rally.hitter === 'bot' && !state.rally.end;
-    const before = { ...state, sides: { ...state.sides, player } };
+    const { hitter, serve, end } = state.rally;
+    const serves = hitter === 'player' && serve?.type === 'held';
+    const receives = hitter === 'bot' && serve?.type !== 'held' && !end;
+    const before = receives ? { ...state, sides: { ...state.sides, player } } : state;
     const inputs = {
-      player: { ...input, stroke: waiting ? input.stroke : null },
+      player: { ...input, stroke: serves || receives ? input.stroke : null },
       bot: bot(before, STEP, random),
     };
     state = step(before, inputs, STEP, random);
     seen.places.push(feetOf(state));
-    if (state.rally.end || state.rally.hitter === before.rally.hitter) continue;
-    if (state.rally.hitter === 'player') {
+    // The next set starts from where the sides stand.
+    if (winnerOf(state.score)) {
+      state = { ...createMatch(newSet(state.score)), sides: state.sides };
+    }
+    const { rally: now } = state;
+    if (now.end || now.serve?.type === 'held') continue;
+    if (now.hitter === hitter && serve?.type !== 'held') continue;
+    if (now.hitter === 'player') {
       input = { ...IDLE, aim: pick(ZONES), stroke: pick(STROKES) };
       reachable = isReachable(state);
       if (reachable) seen.reachable++;
-    } else if (!before.rally.end) {
+    } else if (now.serve === null) {
       if (reachable) seen.returned++;
       const { action } = before.sides.bot;
       if (action.type === 'preparing') seen.strokes.add(action.stroke);
@@ -171,6 +184,26 @@ describe('the decisions of the bot', () => {
     for (const place of others) expect(place).toEqual(last);
   });
 
+  it('makes one plan per ball: its aim and its direction do not change', () => {
+    const random = createRandom(1);
+    const bot = createBot({ ...NORMAL, reactionTime: 0 });
+    let state = hitTo({ side: 'right', depth: 'long' });
+    const aims = new Set<PlayerInput['aim']>();
+    const directions = new Set<number>();
+    while (state.rally.hitter === 'player' && !state.rally.end) {
+      const input = bot(state, STEP, random);
+      aims.add(input.aim);
+      if (input.move.x !== 0) directions.add(input.move.x);
+      state = step(state, { player: IDLE, bot: input }, STEP, random);
+    }
+    expect(aims.size).toBe(1);
+    expect(directions.size).toBe(1);
+  });
+
+  it('stands still while it waits for the serve of the player', () => {
+    for (const state of watch(start, FLAWLESS, 1)) expect(state.sides.bot).toEqual(start.sides.bot);
+  });
+
   it('follows a serve, which bounces first on the side of the player', () => {
     const served = {
       ...hitTo({ side: 'centre', depth: 'long' }),
@@ -203,5 +236,36 @@ describe('the decisions of the bot', () => {
       expect(state.sides.bot).toMatchObject({ action: { type: 'ready' } });
       expect(feetOf(state)).toEqual(START_POSITION);
     }
+  });
+});
+
+describe('a whole set against a simple player', () => {
+  /** Walks under the ball at the speed of the game and always plays the same stroke. */
+  function simplePlayer({ sides, ball, rally }: MatchState): PlayerInput {
+    const gap = rally.hitter === 'bot' ? ball.position.x - sides.player.position.x : 0;
+    const near = rally.serve?.type === 'held' || (rally.bounced && Math.abs(gap) < 0.4);
+    const x = Math.abs(gap) < 0.05 ? 0 : gap > 0 ? 1 : -1;
+    return {
+      move: { x, z: 0 },
+      aim: { side: 'left', depth: 'long' },
+      stroke: near ? 'drive' : null,
+    };
+  }
+
+  it.each([1, 2, 3])('ends, with points for both sides and serves returned (seed %i)', (seed) => {
+    const random = createRandom(seed);
+    const bot = createBot(NORMAL);
+    let state = start;
+    let returned = 0;
+    for (let i = 0; !winnerOf(state.score); i++) {
+      if (i * STEP > 600) throw new Error('The set does not end');
+      const inputs = { player: simplePlayer(state), bot: bot(state, STEP, random) };
+      const next = step(state, inputs, STEP, random);
+      if (state.rally.serve && state.rally.hitter === 'player' && !next.rally.serve) returned++;
+      state = next;
+    }
+    expect(returned).toBeGreaterThan(0);
+    expect(state.score.points.player).toBeGreaterThan(0);
+    expect(state.score.points.bot).toBeGreaterThan(0);
   });
 });
