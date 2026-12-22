@@ -11,11 +11,12 @@ export const TABLE = {
 /** Where the player can stand, in metres: their side of the table and a little on each side of it. */
 export const PLAYER_AREA = { minX: -1.4, maxX: 1.4, minZ: 1.7, maxZ: 3 } as const;
 
+/** Whether a point is over or under the table top, its edges included. */
+export function withinTableEdges({ x, z }: { x: number; z: number }): boolean {
+  return Math.abs(x) <= TABLE.width / 2 && Math.abs(z) <= TABLE.length / 2;
+}
+
 /** Height of the first surface straight below a point: the table top, or the floor. */
 export function surfaceBelow(point: Vec3): number {
-  const aboveTable =
-    Math.abs(point.x) <= TABLE.width / 2 &&
-    Math.abs(point.z) <= TABLE.length / 2 &&
-    point.y >= TABLE.height;
-  return aboveTable ? TABLE.height : 0;
+  return withinTableEdges(point) && point.y >= TABLE.height ? TABLE.height : 0;
 }
