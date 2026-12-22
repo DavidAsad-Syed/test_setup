@@ -17,9 +17,9 @@ ESLint accepts only the imports of this table in the four folders and in `src/lo
 
 ## Data model
 
-- `MatchState`: the two sides, the ball, the rally. Plain data that can be serialised. Still to come: the score (which also gives the server).
+- `MatchState`: the two sides, the ball, the rally, the score (which also gives the server and the winner). Plain data that can be serialised.
 - `SideState`, for the player and for the bot: position, action (ready, preparing, recovering), target zone.
-- `Rally`: who sent the ball, whether it bounced on the other side, whether it touched the net before that, and its end: the side that lost it and why (net, out, double bounce, missed). A ball that clips the net, crosses it and lands too far is out.
+- `Rally`: who sent the ball or holds it for the serve, how far the serve is (held, struck, crossing), whether the ball bounced on the other side, whether it touched the net before that, and its end: the side that lost it, why (net, out, double bounce, missed, or let, which nobody loses) and how long ago. A ball that clips the net, crosses it and lands too far is out.
 - `Ball`: position, velocity, spin.
 - `PlayerInput`: movement direction, aim, optional stroke. The player and the bot produce the same type (R18), each as seen by its own side.
 - `BallEvent`: what the ball touched during a step: table (with the side), net or floor.
@@ -34,7 +34,7 @@ ESLint accepts only the imports of this table in the four folders and in `src/lo
 - **Fixed time step**: the simulation advances by 1/240 s, whatever the display rate (R24).
 - **Units**: metres, seconds, kilograms. Table 2.74 x 1.525 m, height 0.76 m, net 0.1525 m, ball radius 0.02 m.
 - **Two sides, one code**: area, reach, zones, inputs and strokes are written once, as a side sees them when it faces the net from +z. `seenFrom` in `src/core/table.ts` makes the half turn for the bot. The state itself is in the coordinates of the table.
-- **Bot**: until it exists, it stands still and the launcher sends each ball in its place.
+- **Serve**: the server always serves from the same place, where every stroke has a valid path to every zone. The path is searched by simulating the flight and its two bounces. `core` itself draws the bot's serve with the seeded generator, so that it does not depend on `src/bot/`, which does not play yet.
 - **Aiming**: the launch velocity is solved so that the ball lands on the target with the chosen spin, on a higher and slower path when it must clear the net; timing and received spin then add the error (R11, R13).
 - **Flight**: gravity, air drag and Magnus force. Tuning values live in one file, `src/core/tuning.ts`.
 - **Randomness** is passed in as a seeded generator. `Math.random` and clocks are forbidden in `core` and `bot`, so every test can be replayed.

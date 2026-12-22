@@ -3,9 +3,11 @@ import { opponent, type Ball, type Side, type Vec3 } from './ball';
 import { STEP } from './clock';
 import { IDLE, type PlayerInput, type Stroke } from './input';
 import { createRandom } from './random';
-import { createMatch, isSwinging, step, type MatchState, type Rally } from './step';
+import type { Rally } from './rally';
+import { addPoint, winnerOf, type Score } from './score';
+import { createMatch, isSwinging, step, type MatchState } from './step';
 import { PLAYER_AREA, seenFrom, TABLE } from './table';
-import { NEXT_BALL_DELAY, PLAYER_SPEED, PREPARATION_TIME, REACH, RECOVERY_TIME } from './tuning';
+import { NEXT_SERVE_DELAY, PLAYER_SPEED, PREPARATION_TIME, REACH, RECOVERY_TIME } from './tuning';
 
 const LEFT_LONG: PlayerInput = {
   move: { x: -1, z: -1 },
@@ -17,6 +19,7 @@ const BOTH_SIDES = ['player', 'bot'] as const;
 
 const sentBy = (hitter: Side, change: Partial<Rally> = {}): Rally => ({
   hitter,
+  serve: null,
   bounced: false,
   netTouched: false,
   end: null,
@@ -24,7 +27,7 @@ const sentBy = (hitter: Side, change: Partial<Rally> = {}): Rally => ({
 });
 
 const random = createRandom(1);
-const start = createMatch(random);
+const start = createMatch();
 const still = { x: 0, y: 0, z: 0 };
 /** Falls slowly, in the middle of the reach of a player at the start position. */
 const ballInReach: Ball = { position: { x: 0.2, y: 1.2, z: 1.8 }, velocity: still, spin: still };
@@ -37,11 +40,12 @@ const playable: MatchState = {
 /** Nothing to hit for a long time. */
 const farBall: MatchState = {
   ...start,
+  rally: sentBy('bot'),
   ball: { ...ballInReach, position: { x: 0, y: 500, z: -50 } },
 };
 
 /** The same situation with the two sides exchanged. */
-const mirrored = ({ sides, ball, rally }: MatchState): MatchState => ({
+const mirrored = ({ sides, ball, rally, score }: MatchState): MatchState => ({
   sides: {
     player: { ...sides.bot, position: seenFrom('bot', sides.bot.position) },
     bot: { ...sides.player, position: seenFrom('bot', sides.player.position) },
@@ -54,7 +58,11 @@ const mirrored = ({ sides, ball, rally }: MatchState): MatchState => ({
   rally: {
     ...rally,
     hitter: opponent(rally.hitter),
-    end: rally.end && { ...rally.end, loser: opponent(rally.end.loser) },
+    end: rally.end?.loser ? { ...rally.end, loser: opponent(rally.end.loser) } : rally.end,
+  },
+  score: {
+    points: { player: score.points.bot, bot: score.points.player },
+    firstServer: opponent(score.firstServer),
   },
 });
 
@@ -178,7 +186,8 @@ describe('the two sides', () => {
   const strokes: Stroke[] = ['drive', 'slice', 'topspin'];
 
   it('start face to face', () => {
-    expect(start.sides).toEqual(mirrored(start).sides);
+    const { player, bot } = start.sides;
+    expect(bot.position).toEqual(seenFrom('bot', player.position));
   });
 
   it.each(strokes)('R18: the same %s from each side gives mirrored results', (stroke) => {
@@ -270,8 +279,9 @@ describe('the life of a ball', () => {
       ['a bounce, then one back over the net', ontoTable(hitter), bounced, receiver, 'missed'],
     ] as const)('R6: %s ends the rally', (_, ball, before, loser, reason) => {
       const rally = sentBy(hitter, before);
-      const end = { loser, reason, timeLeft: NEXT_BALL_DELAY };
-      expect(after(ball, rally).rally).toEqual({ ...rally, end });
+      const over = after(ball, rally);
+      expect(over.rally).toEqual({ ...rally, end: { loser, reason, age: 0 } });
+      expect(over.score).toEqual(addPoint(start.score, opponent(loser)));
     });
 
     it('R8: goes on after touching the net, which the rally remembers', () => {
@@ -314,14 +324,135 @@ describe('the life of a ball', () => {
     expect(rally).toMatchObject({ netTouched: false, end: { loser: 'player', reason: 'out' } });
   });
 
-  it('ends on the floor, and the launcher sends another ball a little later', () => {
-    const over = runUntil(start, IDLE, ({ rally }) => rally.end !== null);
-    expect(over.rally.end).toMatchObject({ loser: 'player', reason: 'missed' });
-    expect(over.sides.player.target).toBeNull();
-    for (const side of BOTH_SIDES) expect(isSwinging(over, side)).toBe(false);
-    expect(run(over, IDLE, NEXT_BALL_DELAY - 2 * STEP).rally.end).not.toBeNull();
-    const next = run(over, IDLE, NEXT_BALL_DELAY + 2 * STEP);
-    expect(next.rally).toEqual(sentBy('bot'));
-    expect(next.ball.position.z).toBeLessThan(-TABLE.length / 2);
+  it.each(BOTH_SIDES)('R6: a stroke of the %s never hits a ball after the end', (side) => {
+    const rally = sentBy('bot', {
+      bounced: true,
+      end: { loser: 'player', reason: 'double bounce', age: 0 },
+    });
+    const ours: MatchState = { ...playable, rally };
+    const over = side === 'player' ? ours : mirrored(ours);
+    const next = play(over, DRIVE, side);
+    expect(next.sides[side].action.type).toBe('preparing');
+    expect(next.rally).toEqual({ ...over.rally, end: { ...over.rally.end, age: STEP } });
+  });
+
+  it('takes away the target of both sides at its end', () => {
+    const { player, bot } = start.sides;
+    const target = LEFT_LONG.aim;
+    const aimed = { player: { ...player, target }, bot: { ...bot, target } };
+    const rally = sentBy('player');
+    const over = play({ ...start, sides: aimed, ball: ontoFloor('bot'), rally }, IDLE);
+    expect(over.rally.end).not.toBeNull();
+    for (const side of BOTH_SIDES) {
+      expect(over.sides[side].target).toBeNull();
+      expect(isSwinging(over, side)).toBe(false);
+    }
+  });
+
+  describe('R4: a serve', () => {
+    const crossing = { serve: { type: 'crossing' } } as const;
+    const struck = { serve: { type: 'struck' } } as const;
+    const net = { netTouched: true };
+
+    describe.each(BOTH_SIDES)('of the %s', (server) => {
+      const receiver = opponent(server);
+
+      it('bounces on the side of the server, then on the other one', () => {
+        const first = after(ontoTable(server), sentBy(server, struck));
+        expect(first.rally).toEqual(sentBy(server, crossing));
+        const second = play({ ...first, ball: ontoTable(receiver) }, IDLE);
+        expect(second.rally).toEqual(sentBy(server, { ...crossing, bounced: true }));
+      });
+
+      it.each([
+        ['bounces first on the other side', ontoTable(receiver), struck, 'out'],
+        ['falls on the floor first', ontoFloor(server), struck, 'out'],
+        ['bounces twice on the side of the server', ontoTable(server), crossing, 'out'],
+        ['goes over the other side', ontoFloor(receiver), crossing, 'out'],
+        ['is stopped by the net', ontoTable(server), { ...crossing, ...net }, 'net'],
+        ['clips the net and is too long', ontoFloor(receiver), { ...crossing, ...net }, 'out'],
+      ] as const)('loses the point when it %s', (_, ball, before, reason) => {
+        const { rally, score } = after(ball, sentBy(server, before));
+        expect(rally.end).toEqual({ loser: server, reason, age: 0 });
+        expect(score).toEqual(addPoint(start.score, receiver));
+      });
+
+      it('R5: is replayed without any point when it touches the net and is valid', () => {
+        const score: Score = { points: { player: 3, bot: 4 }, firstServer: opponent(server) };
+        const clipped = play(
+          { ...start, score, ball: ontoNet(server, 0.925), rally: sentBy(server, crossing) },
+          IDLE,
+        );
+        expect(clipped.rally.netTouched).toBe(true);
+        const over = runUntil(clipped, IDLE, ({ rally }) => rally.end !== null);
+        expect(over.rally.end).toEqual({ loser: null, reason: 'let', age: 0 });
+        const next = runUntil(over, IDLE, ({ rally }) => rally.serve?.type === 'held');
+        expect(next.score).toEqual(score);
+        expect(next.rally.hitter).toBe(server);
+      });
+    });
+  });
+});
+
+describe('from one rally to the next', () => {
+  const lost: MatchState = {
+    ...start,
+    rally: sentBy('player', { end: { loser: 'player', reason: 'out', age: 0 } }),
+  };
+
+  it('leaves a pause, then gives the ball to the server of the score', () => {
+    const waiting = run(lost, IDLE, NEXT_SERVE_DELAY - 2 * STEP);
+    expect(waiting.rally.end?.age).toBeCloseTo(NEXT_SERVE_DELAY - 2 * STEP);
+    expect(run(waiting, IDLE, 4 * STEP).rally).toMatchObject({
+      hitter: 'player',
+      serve: { type: 'held' },
+      end: null,
+    });
+    const afterTwo: Score = { points: { player: 1, bot: 1 }, firstServer: 'player' };
+    const next = run({ ...waiting, score: afterTwo }, IDLE, 4 * STEP);
+    expect(next.rally.hitter).toBe('bot');
+  });
+
+  it('does not serve with a stroke prepared during the pause', () => {
+    const prepared = run(lost, DRIVE, NEXT_SERVE_DELAY - 2 * STEP);
+    expect(prepared.sides.player.action.type).not.toBe('ready');
+    const next = run(prepared, IDLE, 1);
+    expect(next.rally.serve?.type).toBe('held');
+  });
+
+  it('R1: starts no rally once the set is won, and the score stays', () => {
+    const matchPoint: Score = { points: { player: 4, bot: 10 }, firstServer: 'player' };
+    const last = { ...start, score: matchPoint, rally: sentBy('player') };
+    const over = runUntil(last, IDLE, ({ rally }) => rally.end !== null);
+    expect(over.score.points).toEqual({ player: 4, bot: 11 });
+    const later = run(over, DRIVE, 5);
+    expect(later.score).toEqual(over.score);
+    expect(later.rally.end).toMatchObject({ loser: 'player', age: expect.closeTo(5) as number });
+  });
+
+  it.each([1, 2, 3])('R6: a set of random inputs ends, one point per rally (seed %i)', (seed) => {
+    const draw = createRandom(seed);
+    const pick = <T>(...choices: T[]) => choices[Math.floor(draw() * choices.length)] as T;
+    const anyInput = (): PlayerInput => ({
+      move: { x: pick(-1, 0, 1), z: pick(-1, 0, 1) },
+      aim: { side: pick('left', 'centre', 'right'), depth: pick('short', 'middle', 'long') },
+      stroke: pick('drive', 'slice', 'topspin', null),
+    });
+    const total = ({ score: { points } }: MatchState) => points.player + points.bot;
+    let state = start;
+    let inputs = { player: anyInput(), bot: anyInput() };
+    let returned = 0;
+    for (let i = 0; !winnerOf(state.score); i++) {
+      expect(i * STEP).toBeLessThan(600);
+      if (i % 60 === 0) inputs = { player: anyInput(), bot: anyInput() };
+      const next = step(state, inputs, STEP, draw);
+      const ended = !state.rally.end && next.rally.end;
+      if (total(next) !== total(state) + (ended && next.rally.end?.loser ? 1 : 0)) {
+        throw new Error('A point without the end of a rally, or the contrary');
+      }
+      if (next.rally.serve === null && state.rally.serve) returned++;
+      state = next;
+    }
+    expect(returned).toBeGreaterThan(0);
   });
 });
