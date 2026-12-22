@@ -1,0 +1,25 @@
+import { MathUtils, type PerspectiveCamera, type Vector3Like } from 'three';
+import { TABLE } from '../core/table';
+
+const HEIGHT = 3.3;
+const DISTANCE_BEHIND = 2.4;
+const FIELD_OF_VIEW = 34;
+/** Narrower windows get a taller field of view, so that the table is never cut at the sides. */
+const NARROWEST_ASPECT = 4 / 3;
+
+/** Places the camera behind and above the player, with the whole table in view (R21). */
+export function aimCamera(
+  camera: PerspectiveCamera,
+  player: Vector3Like,
+  width: number,
+  height: number,
+): void {
+  // A minimised window can measure 0.
+  camera.aspect = Math.max(width, 1) / Math.max(height, 1);
+  const halfHeight = Math.tan(MathUtils.degToRad(FIELD_OF_VIEW / 2));
+  const widening = Math.max(1, NARROWEST_ASPECT / camera.aspect);
+  camera.fov = MathUtils.radToDeg(2 * Math.atan(halfHeight * widening));
+  camera.position.set(player.x, HEIGHT, player.z + DISTANCE_BEHIND);
+  camera.lookAt(0, TABLE.height, 0);
+  camera.updateProjectionMatrix();
+}
