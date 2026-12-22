@@ -34,9 +34,11 @@ ESLint accepts only the imports of this table in the four folders and in `src/lo
 - **Fixed time step**: the simulation advances by 1/240 s, whatever the display rate (R24).
 - **Units**: metres, seconds, kilograms. Table 2.74 x 1.525 m, height 0.76 m, net 0.1525 m, ball radius 0.02 m.
 - **Two sides, one code**: area, reach, zones, inputs and strokes are written once, as a side sees them when it faces the net from +z. `seenFrom` in `src/core/table.ts` makes the half turn for the bot. The state itself is in the coordinates of the table.
-- **Serve**: the server always serves from the same place, where every stroke has a valid path to every zone. The path is searched by simulating the flight and its two bounces. `core` itself draws the bot's serve with the seeded generator, so that it does not depend on `src/bot/`, which does not play yet.
+- **Bot**: `createBot(level)` keeps its plan for the ball that comes. Once its reaction time has passed, it follows the flight with the physics of `core`, then chooses one place, one stroke and one zone.
+- **Mistakes of the bot**: a stroke that touches the ball always lands, so the aiming error of a level moves the place where the bot expects the ball: too far, and it swings in the air.
+- **Serve**: the server always serves from the same place, where every stroke has a valid path to every zone. The path is searched by simulating the flight and its two bounces. `core` itself draws the bot's serve with the seeded generator, and ignores the input of the bot until then.
 - **Aiming**: the launch velocity is solved so that the ball lands on the target with the chosen spin, on a higher and slower path when it must clear the net; timing and received spin then add the error (R11, R13).
-- **Flight**: gravity, air drag and Magnus force. Tuning values live in one file, `src/core/tuning.ts`.
+- **Flight**: gravity, air drag and Magnus force. Tuning values live in `src/core/tuning.ts`; the levels and habits of the bot (R17) in `src/bot/tuning.ts`.
 - **Randomness** is passed in as a seeded generator. `Math.random` and clocks are forbidden in `core` and `bot`, so every test can be replayed.
 
 ## Error handling

@@ -17,7 +17,7 @@
 
 - `core` imports nothing outside itself; `bot` and `input` import only `core`; `render` reads the state and never changes it.
 - No DOM, `three`, `Math.random` or clock in `core` and `bot`.
-- Tuning values go in `src/core/tuning.ts`, never inline.
+- Tuning values go in `src/core/tuning.ts`, those of the bot in `src/bot/tuning.ts`, never inline.
 
 ## Tests
 

@@ -30,7 +30,7 @@ function expectInView(point: Vector3, camera: PerspectiveCamera) {
 
 /** The corners of the box around the paddle, for a player standing at `position`. */
 function paddleCorners(position: Vec3): Vector3[] {
-  const { figure } = createPlayer();
+  const { figure } = createPlayer(0xffffff);
   figure.position.copy(position);
   figure.updateMatrixWorld();
   const paddle = figure.getObjectByName('paddle');

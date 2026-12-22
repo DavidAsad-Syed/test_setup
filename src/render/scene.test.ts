@@ -27,6 +27,9 @@ function lastDrawing(): [Scene, PerspectiveCamera] {
   return call as [Scene, PerspectiveCamera];
 }
 
+/** The bot does not move in these tests. */
+const bot = { bot: { x: 0.3, y: 0, z: -2 }, botSwinging: false };
+
 it('draws the player, the ball and the zone it receives, each time', () => {
   const { draw } = createScene(container);
   const views = [
@@ -40,7 +43,7 @@ it('draws the player, the ball and the zone it receives, each time', () => {
   ] as const;
 
   for (const view of views) {
-    draw(view);
+    draw({ ...view, ...bot });
     const [scene, camera] = lastDrawing();
     expect(scene.getObjectByName('player')?.position).toMatchObject(view.player);
     expect(scene.getObjectByName('ball')?.position).toMatchObject(view.ball);
@@ -56,7 +59,8 @@ it('follows the size of the window', () => {
   const { draw } = createScene(container);
   Object.assign(page, { innerWidth: 800, innerHeight: 600 });
   page.dispatchEvent(new Event('resize'));
-  draw({ player: { x: 0, y: 0, z: 2 }, ball: { x: 0, y: 1, z: 0 }, swinging: false, zone: null });
+  const view = { player: { x: 0, y: 0, z: 2 }, ball: { x: 0, y: 1, z: 0 }, swinging: false };
+  draw({ ...view, ...bot, zone: null });
 
   expect(renderer.setSize).toHaveBeenLastCalledWith(800, 600);
   expect(lastDrawing()[1].aspect).toBeCloseTo(4 / 3);
