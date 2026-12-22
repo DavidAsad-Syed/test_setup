@@ -1,4 +1,5 @@
-import { MathUtils, type PerspectiveCamera, type Vector3Like } from 'three';
+import { MathUtils, type PerspectiveCamera } from 'three';
+import type { Vec3 } from '../core/ball';
 import { TABLE } from '../core/table';
 
 const HEIGHT = 3.3;
@@ -10,7 +11,7 @@ const NARROWEST_ASPECT = 4 / 3;
 /** Places the camera behind and above the player, with the whole table in view (R21). */
 export function aimCamera(
   camera: PerspectiveCamera,
-  player: Vector3Like,
+  player: Vec3,
   width: number,
   height: number,
 ): void {

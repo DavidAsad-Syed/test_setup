@@ -1,3 +1,5 @@
+import type { Vec3 } from './ball';
+
 /** Table dimensions in metres. The origin is the centre of the table, on the floor; the player is at +z. */
 export const TABLE = {
   length: 2.74,
@@ -10,7 +12,7 @@ export const TABLE = {
 export const PLAYER_AREA = { minX: -1.4, maxX: 1.4, minZ: 1.7, maxZ: 3 } as const;
 
 /** Height of the first surface straight below a point: the table top, or the floor. */
-export function surfaceBelow(point: { x: number; y: number; z: number }): number {
+export function surfaceBelow(point: Vec3): number {
   const aboveTable =
     Math.abs(point.x) <= TABLE.width / 2 &&
     Math.abs(point.z) <= TABLE.length / 2 &&

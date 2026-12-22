@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BALL_RADIUS, type Vec3 } from '../core/ball';
 import { surfaceBelow, TABLE } from '../core/table';
 import { type Zone, ZONE_SIZE, zoneCentre } from '../core/zones';
 import { createPlayer } from './player';
@@ -6,13 +7,12 @@ import { createPlayer } from './player';
 /** What one frame shows. Positions are in metres, with the origin of `TABLE`. */
 export interface View {
   /** Where the player stands: y is the height of their feet. */
-  player: THREE.Vector3Like;
-  ball: THREE.Vector3Like;
+  player: Vec3;
+  ball: Vec3;
   /** The aimed zone, or null when there is none. */
   zone: Zone | null;
 }
 
-const BALL_RADIUS = 0.02;
 const TOP_THICKNESS = 0.03;
 const LEG_SIZE = 0.06;
 /** Flat marks are lifted a little, in this order, so that they do not flicker on the surface. */

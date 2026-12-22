@@ -1,5 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import type { Vec3 } from '../core/ball';
 import { PLAYER_AREA, TABLE } from '../core/table';
 import { aimCamera } from './camera';
 import { PLAYER_HEIGHT } from './player';
@@ -14,7 +15,7 @@ const corners = [-1, 1].flatMap((x) =>
   [-1, 1].map((z) => new Vector3((x * TABLE.width) / 2, TABLE.height, (z * TABLE.length) / 2)),
 );
 
-function cameraFor(player: { x: number; y: number; z: number }, width: number, height: number) {
+function cameraFor(player: Vec3, width: number, height: number) {
   const camera = new PerspectiveCamera();
   aimCamera(camera, player, width, height);
   camera.updateMatrixWorld();
