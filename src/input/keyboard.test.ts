@@ -97,6 +97,31 @@ describe('stroke keys', () => {
   });
 });
 
+describe('R3: the Enter key', () => {
+  it.each(['Enter', 'NumpadEnter'])('reports %s once, apart from the input of a side', (code) => {
+    const { keyboard, down } = setup();
+    down(code);
+    expect(keyboard.read()).toEqual(IDLE);
+    expect(keyboard.takeEnter()).toBe(true);
+    expect(keyboard.takeEnter()).toBe(false);
+  });
+
+  it('counts a held key only once', () => {
+    const { keyboard, down } = setup();
+    down('Enter');
+    expect(keyboard.takeEnter()).toBe(true);
+    down('Enter', { repeat: true });
+    expect(keyboard.takeEnter()).toBe(false);
+  });
+
+  it('is dropped with the other keys when the window loses the focus', () => {
+    const { keyboard, down, blur } = setup();
+    down('Enter');
+    blur();
+    expect(keyboard.takeEnter()).toBe(false);
+  });
+});
+
 describe('browser behaviour', () => {
   it('stops the arrows from scrolling, also when they repeat', () => {
     const { down } = setup();

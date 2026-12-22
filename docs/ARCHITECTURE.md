@@ -28,6 +28,7 @@ ESLint accepts only the imports of this table in the four folders and in `src/lo
 
 - Only `core` creates a new `MatchState`, through `step(state, inputs, dt, random)`.
 - `render` reads the state and never changes it. `input` and `bot` only produce inputs.
+- Enter is not part of a side's input: the loop asks the keyboard for it, and starts a new set with `core` once there is a winner. The score and the messages are HTML over the picture, for screen readers.
 
 ## Main decisions
 
@@ -50,10 +51,10 @@ ESLint accepts only the imports of this table in the four folders and in `src/lo
 
 ## Tests
 
-| Level      | Tool                 | Covers                                                                       |
-| ---------- | -------------------- | ---------------------------------------------------------------------------- |
-| Unit       | Vitest               | `core`, `bot`, `input`, the loop: R1 to R20, R24; camera and marks: R21, R23 |
-| End to end | Playwright, Chromium | the page starts, a match starts, keys work, no console error                 |
+| Level      | Tool                 | Covers                                                                            |
+| ---------- | -------------------- | --------------------------------------------------------------------------------- |
+| Unit       | Vitest               | `core`, `bot`, `input`, the loop: R1 to R20, R24; camera, marks, text: R21 to R23 |
+| End to end | Playwright, Chromium | the page starts, a match starts, keys work, the score follows, no console error   |
 
 ## Rejected options
 

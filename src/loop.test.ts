@@ -2,11 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { STEP } from './core/clock';
 import { IDLE, type PlayerInput } from './core/input';
 import { createRandom } from './core/random';
+import { winnerOf } from './core/score';
 import type { MatchState } from './core/step';
 import { createKeyboard } from './input/keyboard';
 import { createLoop } from './loop';
 
 const stillBot = () => IDLE;
+const takeEnter = () => false;
 
 describe('R24: the game does not depend on the refresh rate', () => {
   /** Plays 5 seconds: serves a topspin, then walks to the left. Nobody returns the serve. */
@@ -17,7 +19,7 @@ describe('R24: the game does not depend on the refresh rate', () => {
       aim: { side: 'left', depth: 'long' },
       stroke: seconds <= 0.25 ? 'topspin' : null,
     });
-    const tick = createLoop({ read }, stillBot, createRandom(3));
+    const tick = createLoop({ read, takeEnter }, stillBot, createRandom(3));
     let landed = false;
     let leftmost = 0;
     let state = tick(0);
@@ -108,7 +110,7 @@ describe('stroke presses', () => {
 });
 
 it('draws a first frame without moving anything', () => {
-  const tick = createLoop({ read: () => IDLE }, stillBot, createRandom(3));
+  const tick = createLoop({ read: () => IDLE, takeEnter }, stillBot, createRandom(3));
   expect(tick(123_456)).toEqual(tick(123_456));
 });
 
@@ -120,7 +122,7 @@ it('R18: gives each side its own input, and the bot the state it plays in', () =
   const back: PlayerInput = { ...IDLE, move: { x: 0, z: 1 } };
   const random = createRandom(3);
   const bot = vi.fn(() => back);
-  const tick = createLoop({ read }, bot, random);
+  const tick = createLoop({ read, takeEnter }, bot, random);
   const first = tick(0);
   const { player, bot: other } = tick(50).sides;
 
@@ -129,4 +131,49 @@ it('R18: gives each side its own input, and the bot the state it plays in', () =
   expect(player.position.z).toBe(first.sides.player.position.z);
   expect(other.position.x).toBe(0);
   expect(other.position.z).toBeLessThan(first.sides.bot.position.z);
+});
+
+describe('R3: play again', () => {
+  /** A match won by the player, who strikes at every step while the bot never does. */
+  function playSet() {
+    let entered = false;
+    let seconds = 0;
+    const source = {
+      read: (): PlayerInput => ({ ...IDLE, stroke: 'drive' }),
+      takeEnter: () => {
+        const asked = entered;
+        entered = false;
+        return asked;
+      },
+    };
+    const tick = createLoop(source, stillBot, createRandom(3));
+    tick(0);
+    const next = () => tick((seconds += 0.1) * 1000);
+    return {
+      next,
+      enter: () => ((entered = true), next()),
+      finish() {
+        let state = next();
+        for (let frame = 0; !winnerOf(state.score) && frame < 5000; frame++) state = next();
+        return state;
+      },
+    };
+  }
+
+  it('starts a new set at 0-0, served by the other side', () => {
+    const { finish, enter, next } = playSet();
+    expect(winnerOf(finish().score)).toBeDefined();
+    expect(next().score.points).not.toEqual({ player: 0, bot: 0 });
+    const { score, rally } = enter();
+    expect(score).toEqual({ points: { player: 0, bot: 0 }, firstServer: 'bot' });
+    expect(rally).toMatchObject({ hitter: 'bot', serve: { type: 'held' }, end: null });
+  });
+
+  it('does nothing during a set', () => {
+    const asked = playSet();
+    const untouched = playSet();
+    for (let i = 0; i < 20; i++) expect(asked.enter()).toEqual(untouched.next());
+    expect(asked.finish()).toEqual(untouched.finish());
+    expect(winnerOf(asked.next().score)).toBeDefined();
+  });
 });

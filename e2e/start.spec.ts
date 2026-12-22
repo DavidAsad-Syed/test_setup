@@ -72,3 +72,33 @@ test('R15: D serves, then the arrows move the player, without any error', async 
   await expect.poll(corner).not.toBe(before);
   expect(errors).toEqual([]);
 });
+
+test('R22: the score, the server and the level follow the match', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+
+  const [score, message] = [page.locator('#score'), page.locator('#message')];
+  await expect(score).toHaveText('You 0 - 0 Bot\nYour serve · Level: Normal', {
+    useInnerText: true,
+  });
+  // Both are in the accessibility tree before their text comes, or it may not be announced.
+  await expect(page.getByRole('status')).toHaveCount(2);
+  await expect(message).toBeEmpty();
+  // Nothing happens before the serve: a text written again would be read again.
+  const writes = await page.evaluate(async () => {
+    let count = 0;
+    const observer = new MutationObserver((records) => (count += records.length));
+    for (const box of document.querySelectorAll('[role="status"]')) {
+      observer.observe(box, { childList: true, characterData: true, subtree: true });
+    }
+    await new Promise((done) => setTimeout(done, 500));
+    return count;
+  });
+  expect(writes).toBe(0);
+
+  // The player serves, then stands still: whoever misses, a point is given.
+  await page.keyboard.press('KeyD');
+  await expect(message).toContainText('point');
+  await expect(score).not.toContainText('0 - 0');
+  expect(errors).toEqual([]);
+});
