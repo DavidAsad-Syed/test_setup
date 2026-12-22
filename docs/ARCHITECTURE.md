@@ -12,7 +12,7 @@ A static web page: TypeScript, Three.js, Vite. No server, no storage, no network
 | `src/render/` | Three.js scene, camera, score display                                  | `core` (read only), `three` |
 | `src/main.ts` | Wires everything, runs the loop                                        | all                         |
 
-ESLint enforces these imports. `three` and the DOM are forbidden in `core` and `bot`, so both are tested without a browser.
+ESLint enforces these imports, and `tests/layers.test.ts` checks that it does. `three` and the DOM are forbidden in `core` and `bot`, so both are tested without a browser.
 
 ## Data model
 
