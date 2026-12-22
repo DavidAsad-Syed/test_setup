@@ -20,15 +20,15 @@ One player, on a desktop browser with a keyboard. No account, no data collected.
 
 ## Controls
 
-| Key    | Action                                                 |
-| ------ | ------------------------------------------------------ |
-| Arrows | Move; held when a stroke key is pressed, they also aim |
-| D      | Drive (flat)                                           |
-| S      | Slice (backspin)                                       |
-| F      | Topspin                                                |
-| Space  | Smash                                                  |
-| Enter  | Start, play again                                      |
-| Escape | Pause, resume                                          |
+| Key    | Action                                             |
+| ------ | -------------------------------------------------- |
+| Arrows | Move; while a stroke is prepared, they aim instead |
+| D      | Prepare a drive (flat)                             |
+| S      | Prepare a slice (backspin)                         |
+| F      | Prepare a topspin                                  |
+| Space  | Smash                                              |
+| Enter  | Start, play again                                  |
+| Escape | Pause, resume                                      |
 
 Letters are read by physical position, so they work the same on AZERTY, QWERTZ and QWERTY.
 
@@ -47,9 +47,9 @@ Letters are read by physical position, so they work the same on AZERTY, QWERTZ a
 
 ### Shots
 
-- **R9** A stroke hits the ball only if the ball is within reach when the key is pressed. Otherwise it is a swing in the air, followed by a short recovery time.
-- **R10** Aim: left/right choose the side, up/down choose long or short, no arrow means the centre. That gives 9 target zones on the opponent's side.
-- **R11** The better the timing, the closer the ball lands to the target. Bad timing can send it out or into the net.
+- **R9** A stroke key, pressed a little early, prepares the stroke and stops the player. The ball is hit when it comes within reach. If it does not come during the preparation time, the stroke is a swing in the air, followed by a short recovery time during which no stroke can start.
+- **R10** Aim: the arrows held when the ball is hit choose the target. Left/right choose the side, up/down choose long or short, no arrow means the centre. That gives 9 target zones on the opponent's side.
+- **R11** The timing is the time between the stroke key and the hit. The better it is, the closer the ball lands to the target. Bad timing can send it out or into the net.
 - **R12** Topspin dips faster in the air and speeds up after the bounce. Slice floats and slows down after the bounce. A drive has almost no spin.
 - **R13** The spin received changes the reply: against topspin the ball tends to go long, against slice it tends to go into the net. Answering with the suited stroke cancels the effect (slice or drive against topspin, topspin against slice).
 - **R14** A smash is the fastest stroke. It works only on a ball above net height by a set margin; on a lower ball it goes into the net.

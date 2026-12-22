@@ -10,13 +10,14 @@ A static web page: TypeScript, Three.js, Vite. No server, no storage, no network
 | `src/bot/`    | Decides the bot's inputs from the match state                          | `core`                      |
 | `src/input/`  | Turns keyboard events into inputs                                      | `core` (types)              |
 | `src/render/` | Three.js scene, camera, score display                                  | `core` (read only), `three` |
-| `src/main.ts` | Wires everything, runs the loop                                        | all                         |
+| `src/loop.ts` | Turns display frames into game steps                                   | `core`                      |
+| `src/main.ts` | Wires everything, draws each frame                                     | all                         |
 
 ESLint enforces these imports, and `tests/layers.test.ts` checks that it does. `three` and the DOM are forbidden in `core` and `bot`, so both are tested without a browser.
 
 ## Data model
 
-- `MatchState`: phase, score, server, ball, both players, last event. Plain data that can be serialised.
+- `MatchState`: the ball and its phase, the player, the target zone. Plain data that can be serialised. Still to come: score, server, the bot, last event.
 - `Ball`: position, velocity, spin.
 - `PlayerInput`: movement direction, aim, optional stroke. The player and the bot produce the same type (R18).
 - `GameEvent`: bounce, hit, net, let, point with its reason, match end.
@@ -30,7 +31,7 @@ ESLint enforces these imports, and `tests/layers.test.ts` checks that it does. `
 
 - **Fixed time step**: the simulation advances by 1/240 s, whatever the display rate (R24).
 - **Units**: metres, seconds, kilograms. Table 2.74 x 1.525 m, height 0.76 m, net 0.1525 m, ball radius 0.02 m.
-- **Aiming**: the launch velocity is solved so that the ball lands on the target with the chosen spin; timing and received spin then add the error (R11, R13).
+- **Aiming**: the launch velocity is solved so that the ball lands on the target with the chosen spin, on a higher and slower path when it must clear the net; timing and received spin then add the error (R11, R13).
 - **Flight**: gravity, air drag and Magnus force. Tuning values live in one file, `src/core/tuning.ts`.
 - **Randomness** is passed in as a seeded generator. `Math.random` and clocks are forbidden in `core` and `bot`, so every test can be replayed.
 
@@ -39,13 +40,14 @@ ESLint enforces these imports, and `tests/layers.test.ts` checks that it does. `
 - `core` never throws during play: an impossible input is ignored.
 - No WebGL: the page shows a clear message instead of an empty screen.
 - Losing the window focus pauses the match and releases all keys.
+- After a frozen or hidden page, the stroke keys pressed meanwhile are dropped.
 
 ## Tests
 
-| Level      | Tool                 | Covers                                                        |
-| ---------- | -------------------- | ------------------------------------------------------------- |
-| Unit       | Vitest               | `core`, `bot`, `input`: R1 to R20; camera and marks: R21, R23 |
-| End to end | Playwright, Chromium | the page starts, a match starts, keys work, no console error  |
+| Level      | Tool                 | Covers                                                                       |
+| ---------- | -------------------- | ---------------------------------------------------------------------------- |
+| Unit       | Vitest               | `core`, `bot`, `input`, the loop: R1 to R20, R24; camera and marks: R21, R23 |
+| End to end | Playwright, Chromium | the page starts, a match starts, keys work, no console error                 |
 
 ## Rejected options
 
