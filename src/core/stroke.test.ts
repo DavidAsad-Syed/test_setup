@@ -1,34 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { BALL_RADIUS, stepBall, type Ball, type BallEvent, type Vec3 } from './ball';
-import { STEP } from './clock';
+import { BALL_RADIUS, firstTouch, type Ball, type Vec3 } from './ball';
 import type { Stroke } from './input';
 import { strike, withinReach } from './stroke';
-import { PLAYER_AREA, TABLE } from './table';
+import { PLAYER_AREA, START_POSITION, TABLE } from './table';
 import { REACH } from './tuning';
-import { DEPTHS, SIDES, type Zone, ZONE_SIZE, zoneCentre } from './zones';
+import { ZONE_SIZE, zoneCentre, ZONES } from './zones';
 
-const ZONES = SIDES.flatMap((side) => DEPTHS.map((depth): Zone => ({ side, depth })));
 const AIMS = ZONES.map((zone) => [`${zone.side} ${zone.depth}`, zone] as const);
 const STROKE_NAMES: Stroke[] = ['drive', 'topspin', 'slice'];
 
 /** The corners and the middle of what the player can reach, from the front to the back. */
 const CONTACTS = [REACH.lowest, 1.2, REACH.highest].flatMap((y) => [
   { x: 0, y, z: PLAYER_AREA.minZ - REACH.front },
-  { x: PLAYER_AREA.minX - REACH.side, y, z: 2 },
-  { x: PLAYER_AREA.maxX + REACH.side, y, z: 2 },
+  { x: PLAYER_AREA.minX - REACH.side, y, z: START_POSITION.z },
+  { x: PLAYER_AREA.maxX + REACH.side, y, z: START_POSITION.z },
   { x: 0.4, y, z: PLAYER_AREA.maxZ + REACH.back },
 ]);
-
-/** Follows the ball to the first thing it touches. */
-function firstTouch(start: Ball): { before: Ball; after: Ball; event: BallEvent } {
-  let before = start;
-  for (let time = 0; time < 4; time += STEP) {
-    const { ball: after, events } = stepBall(before, STEP);
-    if (events[0]) return { before, after, event: events[0] };
-    before = after;
-  }
-  throw new Error('The ball touched nothing');
-}
 
 const numbers = ({ position, velocity, spin }: Ball) =>
   [position, velocity, spin].flatMap(({ x, y, z }) => [x, y, z]);
@@ -37,7 +24,7 @@ describe.each(STROKE_NAMES)('R10: %s', (stroke) => {
   it.each(AIMS)('clears the net and bounces in the zone %s', (_, aim) => {
     const centre = zoneCentre(aim);
     for (const contact of CONTACTS) {
-      const { after, event } = firstTouch(strike(contact, stroke, aim));
+      const { after, event } = firstTouch(strike(contact, stroke, aim), 4);
       expect(event).toEqual({ type: 'bounce', side: 'bot' });
       expect(Math.abs(after.position.x - centre.x)).toBeLessThan(ZONE_SIZE.width / 2);
       expect(Math.abs(after.position.z - centre.z)).toBeLessThan(ZONE_SIZE.length / 2);
@@ -60,7 +47,8 @@ describe('R12: the stroke gives the spin', () => {
 
   it.each(AIMS)('topspin gains speed at the bounce and slice loses some, to %s', (_, aim) => {
     const gain = (contact: Vec3, stroke: Stroke) => {
-      const { before, after } = firstTouch(strike(contact, stroke, aim));
+      const { before, after, event } = firstTouch(strike(contact, stroke, aim), 4);
+      expect(event?.type).toBe('bounce');
       const speed = ({ velocity: v }: Ball) => Math.hypot(v.x, v.z);
       return speed(after) - speed(before);
     };
@@ -77,6 +65,7 @@ describe('a contact point with no path to the aimed zone', () => {
     const contact = { x: 0, y: REACH.lowest, z: 0.02 };
     const { after, event } = firstTouch(
       strike(contact, 'drive', { side: 'centre', depth: 'long' }),
+      4,
     );
     expect(event).toEqual({ type: 'bounce', side: 'bot' });
     const middle = zoneCentre({ side: 'centre', depth: 'middle' });

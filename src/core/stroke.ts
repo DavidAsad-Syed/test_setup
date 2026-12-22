@@ -2,9 +2,11 @@ import type { Ball, Vec3 } from './ball';
 import type { Stroke } from './input';
 import { aimShot, dropBall } from './shot';
 import { REACH, STROKES } from './tuning';
-import { DEPTHS, SIDES, type Zone, zoneCentre } from './zones';
+import { type Zone, zoneCentre, ZONES } from './zones';
 
-const TARGETS = SIDES.flatMap((side) => DEPTHS.map((depth) => zoneCentre({ side, depth })));
+const TARGETS = ZONES.map(zoneCentre);
+
+// Everything here is as the side that plays sees it: `seenFrom` turns it for the other side.
 
 /** Whether a player whose feet are at `player` can hit a ball at `ball` (R9). */
 export function withinReach(player: Vec3, ball: Vec3): boolean {

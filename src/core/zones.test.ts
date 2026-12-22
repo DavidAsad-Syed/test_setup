@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TABLE } from './table';
-import { DEPTHS, SIDES, ZONE_SIZE, zoneCentre } from './zones';
+import { ZONE_SIZE, zoneCentre, ZONES } from './zones';
 
 describe('R10, R23: the 9 target zones', () => {
   // Thirds of the half table: 1.525 / 3 wide and 1.37 / 3 long.
@@ -20,8 +20,13 @@ describe('R10, R23: the 9 target zones', () => {
     expect(centre.z).toBeCloseTo(z, 3);
   });
 
+  it('lists each of them once', () => {
+    expect(new Set(ZONES.map(({ side, depth }) => `${side} ${depth}`)).size).toBe(9);
+    expect(ZONES).toHaveLength(9);
+  });
+
   it('covers exactly the far half of the table', () => {
-    const centres = SIDES.flatMap((side) => DEPTHS.map((depth) => zoneCentre({ side, depth })));
+    const centres = ZONES.map(zoneCentre);
     const xs = centres.map((c) => c.x);
     const zs = centres.map((c) => c.z);
     expect(Math.min(...xs) - ZONE_SIZE.width / 2).toBeCloseTo(-TABLE.width / 2);

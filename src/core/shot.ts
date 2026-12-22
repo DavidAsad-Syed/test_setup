@@ -1,4 +1,4 @@
-import { fly, stepBall, TABLE_CONTACT, type Ball, type Vec3 } from './ball';
+import { firstTouch, fly, TABLE_CONTACT, type Ball, type Vec3 } from './ball';
 import { STEP } from './clock';
 import { MAX_FLIGHT } from './tuning';
 
@@ -62,10 +62,5 @@ function solveFlight(from: Vec3, target: Spot, spin: number, time: number): Ball
 
 /** Whether the first thing the ball touches is the table: a solved flight comes down only once. */
 function reachesTable(ball: Ball): boolean {
-  for (let time = 0; time < 2 * MAX_FLIGHT; time += STEP) {
-    const { ball: next, events } = stepBall(ball, STEP);
-    if (events[0]) return events[0].type === 'bounce';
-    ball = next;
-  }
-  return false;
+  return firstTouch(ball, 2 * MAX_FLIGHT).event?.type === 'bounce';
 }

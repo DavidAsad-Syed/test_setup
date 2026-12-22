@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BALL_RADIUS, stepBall, type Ball, type BallEvent, type Vec3 } from './ball';
+import { BALL_RADIUS, firstTouch, stepBall, type Ball, type BallEvent, type Vec3 } from './ball';
 import { STEP } from './clock';
 import { TABLE } from './table';
 import { GRAVITY } from './tuning';
@@ -37,11 +37,6 @@ function fly(start: Ball, seconds: number): Moment[] {
 
 const eventsOf = (path: Moment[]) => path.flatMap(({ event }) => (event ? [event] : []));
 
-function firstEvent(start: Ball): { ball: Ball; event: BallEvent } {
-  for (const { ball, event } of fly(start, 3)) if (event) return { ball, event };
-  throw new Error('nothing happened in 3 seconds');
-}
-
 describe('flight', () => {
   it('falls under gravity', () => {
     const { ball: next, events } = stepBall(ball(vec(0, 2, 0.5), NO_SPIN), STEP);
@@ -59,9 +54,9 @@ describe('flight', () => {
 
   it('R12: topspin lands shorter than no spin, and slice lands longer', () => {
     const [topspin, flat, slice] = [TOPSPIN, NO_SPIN, SLICE].map((spin) => {
-      const landing = firstEvent(shot(spin));
+      const landing = firstTouch(shot(spin), 3);
       expect(landing.event).toEqual({ type: 'bounce', side: 'bot' });
-      return -landing.ball.position.z;
+      return -landing.after.position.z;
     }) as [number, number, number];
     expect(topspin).toBeLessThan(flat - 0.1);
     expect(slice).toBeGreaterThan(flat + 0.1);
@@ -75,6 +70,21 @@ describe('flight', () => {
   });
 });
 
+describe('the first thing a ball touches', () => {
+  it('comes with the ball just before and just after it', () => {
+    const start = ball(vec(0, 1.06, 0.7), NO_SPIN);
+    const { before, after, event } = firstTouch(start, 3);
+    expect(event).toEqual({ type: 'bounce', side: 'player' });
+    expect(before.velocity.y).toBeLessThan(0);
+    expect(after).toEqual(stepBall(before, STEP).ball);
+    expect(after.velocity.y).toBeGreaterThan(0);
+  });
+
+  it('is nothing when the time is over before', () => {
+    expect(firstTouch(ball(vec(0, 1.06, 0.7), NO_SPIN), 0.1).event).toBeUndefined();
+  });
+});
+
 describe('table and floor', () => {
   it.each([
     ['a rally shot', shot],
@@ -82,16 +92,19 @@ describe('table and floor', () => {
   ])(
     'R12: after the bounce of %s, topspin leaves faster than no spin, and slice slower',
     (_, launch) => {
-      const [topspin, flat, slice] = [TOPSPIN, NO_SPIN, SLICE].map(
-        (spin) => -firstEvent(launch(spin)).ball.velocity.z,
-      ) as [number, number, number];
+      const [topspin, flat, slice] = [TOPSPIN, NO_SPIN, SLICE].map((spin) => {
+        const { after, event } = firstTouch(launch(spin), 3);
+        expect(event?.type).toBe('bounce');
+        return -after.velocity.z;
+      }) as [number, number, number];
       expect(topspin).toBeGreaterThan(flat + 0.3);
       expect(slice).toBeLessThan(flat - 0.3);
     },
   );
 
   it('a sideways bounce turns the ball into its direction', () => {
-    const { ball: next } = firstEvent(ball(vec(0, 0.8, 0.7), vec(2, -2, 0)));
+    const { after: next, event } = firstTouch(ball(vec(0, 0.8, 0.7), vec(2, -2, 0)), 3);
+    expect(event?.type).toBe('bounce');
     expect(next.velocity.x).toBeLessThan(2);
     expect(next.spin.z).toBeLessThan(0);
   });
@@ -113,9 +126,9 @@ describe('table and floor', () => {
     ['side', vec(TABLE.width / 2 + 0.01, 1, 0.7)],
     ['end', vec(0, 1, -TABLE.length / 2 - 0.01)],
   ])('a ball beyond the %s edge misses the table and reaches the floor', (_, position) => {
-    const landing = firstEvent(ball(position, NO_SPIN));
+    const landing = firstTouch(ball(position, NO_SPIN), 3);
     expect(landing.event).toEqual({ type: 'floor' });
-    expect(landing.ball.position.y).toBeCloseTo(BALL_RADIUS, 1);
+    expect(landing.after.position.y).toBeCloseTo(BALL_RADIUS, 1);
   });
 
   it('a ball that has stopped bouncing stays on the table', () => {

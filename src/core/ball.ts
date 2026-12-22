@@ -1,3 +1,4 @@
+import { STEP } from './clock';
 import { TABLE, withinTableEdges } from './table';
 import { DRAG, GRAVITY, GRIP, MAGNUS, NET_CLIP_KEEP, NET_STOP_KEEP, RESTITUTION } from './tuning';
 
@@ -7,6 +8,8 @@ export type Vec3 = Readonly<{ x: number; y: number; z: number }>;
 export type Ball = Readonly<{ position: Vec3; velocity: Vec3; spin: Vec3 }>;
 
 export type Side = 'player' | 'bot';
+
+export const opponent = (side: Side): Side => (side === 'player' ? 'bot' : 'player');
 
 export type BallEvent = { type: 'bounce'; side: Side } | { type: 'net' } | { type: 'floor' };
 
@@ -53,6 +56,20 @@ export function fly(ball: Ball, dt: number, pull = acceleration(ball)): Ball {
     velocity: add(ball.velocity, pull, dt),
     spin: ball.spin,
   };
+}
+
+/** Follows a ball to the first thing it touches; there is no `event` if `seconds` pass before. */
+export function firstTouch(
+  start: Ball,
+  seconds: number,
+): { before: Ball; after: Ball; event?: BallEvent } {
+  let before = start;
+  for (let time = 0; time < seconds; time += STEP) {
+    const { ball: after, events } = stepBall(before, STEP);
+    if (events[0]) return { before, after, event: events[0] };
+    before = after;
+  }
+  return { before, after: before };
 }
 
 function acceleration({ velocity: v, spin: s }: Ball): Vec3 {
