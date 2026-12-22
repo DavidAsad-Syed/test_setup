@@ -1,10 +1,10 @@
 import { Box3, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../core/ball';
-import { PLAYER_AREA, TABLE } from '../core/table';
+import { PLAYER_AREA, seenFrom, TABLE } from '../core/table';
 import { REACH } from '../core/tuning';
 import { aimCamera } from './camera';
-import { createPlayer, PLAYER_HEIGHT } from './player';
+import { createPlayer, HEAD_RADIUS, PLAYER_HEIGHT } from './player';
 
 const { minX, maxX, minZ, maxZ } = PLAYER_AREA;
 const between = (min: number, max: number) =>
@@ -72,6 +72,24 @@ describe('R21: the camera shows the whole table from behind the player', () => {
       for (const x of [player.x - REACH.side, player.x + REACH.side]) {
         for (const y of [0, REACH.highest]) {
           expectInView(new Vector3(x, y, player.z - REACH.front), camera);
+        }
+      }
+    }
+  });
+
+  it.each([
+    ['16:9', 1600, 900],
+    ['4:3', 1200, 900],
+  ])('R22: shows the whole head of the bot, with room for the score above, at %s', (_, w, h) => {
+    const bots = reachable.map((place) => seenFrom('bot', place));
+    for (const player of reachable) {
+      const camera = cameraFor(player, w, h);
+      for (const { x, z } of bots) {
+        for (const edge of [x - HEAD_RADIUS, x + HEAD_RADIUS]) {
+          const top = new Vector3(edge, PLAYER_HEIGHT, z);
+          expectInView(top, camera);
+          // From -1 at the bottom to 1 at the top: a line of 6% of the height stays free.
+          expect(top.project(camera).y).toBeLessThan(0.88);
         }
       }
     }

@@ -3,9 +3,12 @@ import type { Vec3 } from '../core/ball';
 import { TABLE } from '../core/table';
 
 const HEIGHT = 3.5;
-const DISTANCE_BEHIND = 2.6;
-/** How far in front of the player it looks: the floor under a ball in reach stays in view (R23). */
-const LOOK_AHEAD = 1.35;
+const DISTANCE_BEHIND = 3;
+/**
+ * How far in front of the player it looks: far enough to see the head of the bot under the line of the
+ * score, near enough to see the floor under a ball in reach (R23).
+ */
+const LOOK_AHEAD = 2.2;
 const FIELD_OF_VIEW = 36;
 /** Share of the player's sideways position that the view follows: it keeps the paddle in view. */
 const SIDEWAYS_FOLLOW = 0.35;

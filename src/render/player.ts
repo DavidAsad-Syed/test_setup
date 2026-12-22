@@ -3,7 +3,7 @@ import { REACH } from '../core/tuning';
 
 export const PLAYER_HEIGHT = 1.7;
 
-const HEAD_RADIUS = 0.12;
+export const HEAD_RADIUS = 0.12;
 const UP = new THREE.Vector3(0, 1, 0);
 
 type Point = [x: number, y: number, z: number];
