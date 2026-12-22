@@ -13,11 +13,11 @@ A static web page: TypeScript, Three.js, Vite. No server, no storage, no network
 | `src/loop.ts` | Turns display frames into game steps                                   | `core`                      |
 | `src/main.ts` | Wires everything, draws each frame                                     | all                         |
 
-ESLint enforces the imports of the four folders, and `tests/layers.test.ts` checks that it does. Those of `src/loop.ts` are checked in review only. `three` and the DOM are forbidden in `core` and `bot`, so both are tested without a browser.
+ESLint accepts only the imports of this table in the four folders and in `src/loop.ts`, and refuses dynamic imports there; `tests/layers.test.ts` checks that it does. Test files may also import `vitest`. Inside its own layer, a file imports `./file`; anything else is written from the layer folder: `../core/file`, or `../../core/file` in a subfolder. `three` and the DOM are forbidden in `core` and `bot`, so both are tested without a browser.
 
 ## Data model
 
-- `MatchState`: the two sides, the ball, the rally. Plain data that can be serialised. Still to come: score, server.
+- `MatchState`: the two sides, the ball, the rally. Plain data that can be serialised. Still to come: the score (which also gives the server).
 - `SideState`, for the player and for the bot: position, action (ready, preparing, recovering), target zone.
 - `Rally`: who sent the ball, whether it bounced on the other side, whether it touched the net before that, and its end: the side that lost it and why (net, out, double bounce, missed). A ball that clips the net, crosses it and lands too far is out.
 - `Ball`: position, velocity, spin.
