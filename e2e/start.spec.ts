@@ -44,3 +44,27 @@ test('without WebGL the page says so', async ({ page }) => {
 
   await expect(page.getByRole('alert')).toContainText('needs WebGL');
 });
+
+test('R10: the arrows move the player, without any error', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  await expect(page.locator('canvas')).toBeVisible();
+
+  // The camera follows the player. In this corner there is only the floor, where no ball goes, so it
+  // changes when the player moves, and only then.
+  const corner = async () => {
+    const picture = await page.screenshot({ clip: { x: 0, y: 0, width: 250, height: 150 } });
+    return picture.toString('base64');
+  };
+  let before = '';
+  // Tried again if the first frame was not drawn yet.
+  await expect(async () => {
+    before = await corner();
+    await page.waitForTimeout(500);
+    expect(await corner()).toBe(before);
+  }).toPass();
+
+  await page.keyboard.down('ArrowLeft');
+  await expect.poll(corner).not.toBe(before);
+  expect(errors).toEqual([]);
+});

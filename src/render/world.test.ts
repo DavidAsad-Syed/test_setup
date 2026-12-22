@@ -1,6 +1,7 @@
 import { Box3, Material, Mesh, PerspectiveCamera, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { PLAYER_AREA, TABLE } from '../core/table';
+import { REACH } from '../core/tuning';
 import { zoneCentre } from '../core/zones';
 import { aimCamera } from './camera';
 import { PLAYER_HEIGHT } from './player';
@@ -9,6 +10,7 @@ import { createWorld, type View } from './world';
 const view: View = {
   player: { x: 0.4, y: 0, z: 2 },
   ball: { x: 0.2, y: 1.3, z: -0.5 },
+  swinging: false,
   zone: null,
 };
 
@@ -111,6 +113,27 @@ describe('the height is readable', () => {
 it('gives the player a paddle in front of them', () => {
   const paddle = new Box3().setFromObject(show({})('paddle'));
   expect(paddle.max.z).toBeLessThan(view.player.z);
+});
+
+describe('the paddle', () => {
+  const paddleFor = (change: Partial<View>) => show(change)('paddle').position;
+  /** A ball at the front of the reach, on the left of the player. */
+  const contact = { x: view.player.x - 0.3, y: 1.2, z: view.player.z - REACH.front };
+  const rest = paddleFor({});
+
+  it('meets the ball at the point of contact, then goes back with it out of reach', () => {
+    const { x, y, z } = paddleFor({ swinging: true, ball: contact });
+    expect(x).toBeCloseTo(-0.3);
+    expect(y).toBeCloseTo(1.2);
+    expect(z).toBeCloseTo(-REACH.front);
+    expect(paddleFor({ swinging: true, ball: { ...contact, z: 0 } })).toMatchObject(rest);
+  });
+
+  it('stays at rest when no stroke is played, and never leaves the reach of the player', () => {
+    expect(paddleFor({ ball: contact })).toMatchObject(rest);
+    const far = paddleFor({ swinging: true, ball: { ...contact, x: -5 } });
+    expect(far.x).toBeCloseTo(-REACH.side);
+  });
 });
 
 it('draws the player standing on the floor at their position', () => {

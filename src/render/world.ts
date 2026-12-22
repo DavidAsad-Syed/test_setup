@@ -9,6 +9,8 @@ export interface View {
   /** Where the player stands: y is the height of their feet. */
   player: Vec3;
   ball: Vec3;
+  /** Whether the player's paddle goes for the ball. */
+  swinging: boolean;
   /** The aimed zone, or null when there is none. */
   zone: Zone | null;
 }
@@ -29,7 +31,7 @@ export function createWorld(): { scene: THREE.Scene; update: (view: View) => voi
   scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 2), sun);
   scene.add(createFloor(), createTable());
 
-  const player = createPlayer();
+  const { figure: player, swingAt } = createPlayer();
   player.name = 'player';
   // Painted after the ball's shadow, which must show through the body.
   player.renderOrder = 1;
@@ -55,6 +57,7 @@ export function createWorld(): { scene: THREE.Scene; update: (view: View) => voi
     update(view) {
       player.position.copy(view.player);
       ball.position.copy(view.ball);
+      swingAt(view.swinging ? ball.position.clone().sub(player.position) : null);
       shadow.position.set(view.ball.x, surfaceBelow(view.ball) + SHADOW_LIFT, view.ball.z);
       zone.visible = view.zone !== null;
       if (view.zone) {

@@ -1,12 +1,8 @@
+import { createRandom } from './core/random';
+import { isSwinging } from './core/step';
+import { createKeyboard } from './input/keyboard';
+import { createLoop } from './loop';
 import { createScene } from './render/scene';
-import type { View } from './render/world';
-
-/** A fixed picture, until the game moves the player and the ball. */
-const VIEW: View = {
-  player: { x: 0, y: 0, z: 2 },
-  ball: { x: 0.3, y: 1.1, z: 0.3 },
-  zone: { side: 'left', depth: 'long' },
-};
 
 function showError(message: string): void {
   const box = document.querySelector<HTMLElement>('#error');
@@ -24,8 +20,15 @@ function start(): void {
     return;
   }
   const { draw } = scene;
-  const frame = () => {
-    draw(VIEW);
+  const tick = createLoop(createKeyboard(window), createRandom(Date.now()));
+  const frame = (now: number) => {
+    const state = tick(now);
+    draw({
+      player: state.player.position,
+      ball: state.ball.position,
+      swinging: isSwinging(state),
+      zone: state.target,
+    });
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
