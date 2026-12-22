@@ -144,7 +144,7 @@ describe('hitting', () => {
       ...playable,
       ball: {
         ...ballInReach,
-        position: { x: 0.2, y: 1.2, z: 1.2 },
+        position: { x: 0.2, y: 1.2, z: 0.8 },
         velocity: { x: 0, y: 1, z: 2 },
       },
     };

@@ -31,7 +31,7 @@ export const NET_STOP_KEEP = 0.15;
 export const STROKES = {
   drive: { speed: 6.5, spin: 15 },
   topspin: { speed: 5.5, spin: 450 },
-  slice: { speed: 4, spin: -150 },
+  slice: { speed: 4, spin: -110 },
 } as const;
 
 /** Longest flight of a shot before its bounce. */
@@ -42,9 +42,10 @@ export const PLAYER_SPEED = 2.6;
 /**
  * Where the player can hit the ball, around their feet: `side` to the left and right, `front` towards
  * the net, `back` behind. The heights are above the floor; the lowest one is above the table, because
- * a ball hit from below it would go through the top.
+ * a ball hit from below it would go through the top. `front` is an arm and a step forward over the table:
+ * with less, a short slice bounces twice before anyone can hit it.
  */
-export const REACH = { side: 0.5, front: 0.45, back: 0.25, lowest: 0.79, highest: 1.9 } as const;
+export const REACH = { side: 0.5, front: 0.88, back: 0.25, lowest: 0.79, highest: 1.9 } as const;
 
 /** How long a prepared stroke waits for the ball (R9). */
 export const PREPARATION_TIME = 1.2;
@@ -62,8 +63,7 @@ export const HELD_BALL = { x: 0.2, y: 1, z: -0.4 } as const;
 export const SERVE_SPEEDS = { drive: 7, topspin: 4, slice: 7.5 } as const;
 
 /**
- * The bot's serve is drawn among these, `delay` seconds after it gets the ball. Not to a short zone: the
- * ball bounces twice before the player can reach it.
+ * The bot's serve is drawn among these, `delay` seconds after it gets the ball. Never to a short zone.
  */
 export const BOT_SERVE = {
   delay: 1,

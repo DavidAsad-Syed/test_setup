@@ -153,7 +153,7 @@ function send(state: MatchState, side: Side, sent: Ball, serve: Serve | null = n
 }
 
 /** A ball as `side` sees it, or back in the coordinates of the table. */
-const turned = (side: Side, { position, velocity, spin }: Ball): Ball => ({
+export const turned = (side: Side, { position, velocity, spin }: Ball): Ball => ({
   position: seenFrom(side, position),
   velocity: seenFrom(side, velocity),
   spin: seenFrom(side, spin),
