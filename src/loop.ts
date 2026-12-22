@@ -1,10 +1,11 @@
 import { advance, STEP } from './core/clock';
 import type { PlayerInput } from './core/input';
 import type { Random } from './core/random';
+import { newSet, winnerOf } from './core/score';
 import { createMatch, step, type MatchState } from './core/step';
 
 /** What the loop needs from the keyboard. */
-export type InputSource = { read(): PlayerInput };
+export type InputSource = { read(): PlayerInput; takeEnter(): boolean };
 
 /** What the loop needs from the bot: its input for a step of `dt` seconds. */
 export type BotSource = (state: MatchState, dt: number, random: Random) => PlayerInput;
@@ -25,6 +26,8 @@ export function createLoop(
   return (now) => {
     const frameTime = (now - (last ?? now)) / 1000;
     last = now;
+    // Asked at every frame, so that an Enter during a set is not kept for its end (R3).
+    if (input.takeEnter() && winnerOf(state.score)) state = createMatch(newSet(state.score));
     const { steps, rest } = advance(remainder, frameTime);
     remainder = rest;
     for (let i = 0; i < steps; i++) {
