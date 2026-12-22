@@ -49,6 +49,9 @@ export const REACH = { side: 0.5, front: 0.45, back: 0.25, lowest: 0.79, highest
 /** How long a prepared stroke waits for the ball (R9). */
 export const PREPARATION_TIME = 1.2;
 
+/** A stroke key pressed longer ago than this, while the page was frozen or hidden, is dropped. */
+export const MAX_PRESS_AGE = 0.3;
+
 /** After a swing in the air, how long no stroke can start (R9). */
 export const RECOVERY_TIME = 0.4;
 

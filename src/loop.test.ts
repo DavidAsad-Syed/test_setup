@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { PlayerInput } from './core/input';
 import { createRandom } from './core/random';
 import { createKeyboard } from './input/keyboard';
@@ -19,7 +19,7 @@ describe('R24: the game does not depend on the refresh rate', () => {
       aim: { side: 'left', depth: 'long' },
       stroke: seconds > 0.5 ? 'topspin' : null,
     });
-    const tick = createLoop({ read, forget: vi.fn() }, createRandom(3));
+    const tick = createLoop({ read }, createRandom(3));
     const phases = new Set<string>();
     let state = tick(0);
     for (let frame = 1; frame <= 5 * framesPerSecond; frame++) {
@@ -41,37 +41,68 @@ describe('R24: the game does not depend on the refresh rate', () => {
 describe('stroke presses', () => {
   function setup() {
     const target = new EventTarget();
-    const tick = createLoop(createKeyboard(target), createRandom(3));
-    tick(0);
-    const press = () => target.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyD' }));
-    return { tick, press };
+    let clock = 0;
+    const loop = createLoop(
+      createKeyboard(target, () => clock),
+      createRandom(3),
+    );
+    loop(0);
+    return {
+      /** A frame that runs at `real`, with the time `now` that the browser gives to it. */
+      tick(now: number, real = now) {
+        clock = real;
+        return loop(now);
+      },
+      /** A key pressed at `made`. The page hears of it before its next frame. */
+      press(made: number) {
+        const event = Object.assign(new Event('keydown'), { code: 'KeyD' });
+        target.dispatchEvent(Object.defineProperty(event, 'timeStamp', { value: made }));
+      },
+    };
   }
 
   it('starts a stroke at the next frame', () => {
     const { tick, press } = setup();
-    press();
+    press(5);
     expect(tick(16).player.action.type).toBe('preparing');
   });
 
   it('are not lost on a frame too short for a step', () => {
     const { tick, press } = setup();
-    press();
+    press(0);
     expect(tick(1).player.action.type).toBe('ready');
     expect(tick(8).player.action.type).toBe('preparing');
   });
 
-  it('are dropped when the page was frozen or hidden meanwhile', () => {
+  it('are dropped when the page was frozen meanwhile', () => {
     const { tick, press } = setup();
-    press();
-    press();
+    tick(16);
+    press(500);
+    press(600);
+    // As Chromium does: the first frame after the freeze has a time from just after its start.
+    expect(tick(33, 1500).player.action.type).toBe('ready');
+    expect(tick(1500, 1510).player.action.type).toBe('ready');
+    expect(tick(1516).player.action.type).toBe('ready');
+    press(1520);
+    expect(tick(1533).player.action.type).toBe('preparing');
+  });
+
+  it('are dropped when the page was hidden before it could play them', () => {
+    const { tick, press } = setup();
+    press(5);
     expect(tick(3000).player.action.type).toBe('ready');
     expect(tick(3016).player.action.type).toBe('ready');
-    press();
-    expect(tick(3032).player.action.type).toBe('preparing');
+  });
+
+  it('start a stroke even when every frame is very long', () => {
+    const { tick, press } = setup();
+    tick(150);
+    press(160);
+    expect(tick(300).player.action.type).toBe('preparing');
   });
 });
 
 it('draws a first frame without moving anything', () => {
-  const tick = createLoop({ read: () => IDLE, forget: vi.fn() }, createRandom(3));
+  const tick = createLoop({ read: () => IDLE }, createRandom(3));
   expect(tick(123_456)).toEqual(tick(123_456));
 });

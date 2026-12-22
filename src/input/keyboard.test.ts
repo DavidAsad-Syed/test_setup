@@ -89,15 +89,6 @@ describe('stroke keys', () => {
     });
   });
 
-  it('forgets the presses not read yet when asked to, but not the held arrows', () => {
-    const { keyboard, down } = setup();
-    down('ArrowLeft');
-    down('KeyS');
-    down('KeyD');
-    keyboard.forget();
-    expect(keyboard.read()).toMatchObject({ move: { x: -1, z: 0 }, stroke: null });
-  });
-
   it('delivers two quick presses in order, one per read', () => {
     const { keyboard, down } = setup();
     down('KeyS');

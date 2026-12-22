@@ -8,12 +8,12 @@ A static web page: TypeScript, Three.js, Vite. No server, no storage, no network
 | ------------- | ---------------------------------------------------------------------- | --------------------------- |
 | `src/core/`   | The game: physics, strokes, rules, score, match state. Pure TypeScript | nothing outside `core`      |
 | `src/bot/`    | Decides the bot's inputs from the match state                          | `core`                      |
-| `src/input/`  | Turns keyboard events into inputs                                      | `core` (types)              |
+| `src/input/`  | Turns keyboard events into inputs                                      | `core`                      |
 | `src/render/` | Three.js scene, camera, score display                                  | `core` (read only), `three` |
 | `src/loop.ts` | Turns display frames into game steps                                   | `core`                      |
 | `src/main.ts` | Wires everything, draws each frame                                     | all                         |
 
-ESLint enforces these imports, and `tests/layers.test.ts` checks that it does. `three` and the DOM are forbidden in `core` and `bot`, so both are tested without a browser.
+ESLint enforces the imports of the four folders, and `tests/layers.test.ts` checks that it does. Those of `src/loop.ts` are checked in review only. `three` and the DOM are forbidden in `core` and `bot`, so both are tested without a browser.
 
 ## Data model
 
@@ -40,7 +40,7 @@ ESLint enforces these imports, and `tests/layers.test.ts` checks that it does. `
 - `core` never throws during play: an impossible input is ignored.
 - No WebGL: the page shows a clear message instead of an empty screen.
 - Losing the window focus pauses the match and releases all keys.
-- After a frozen or hidden page, the stroke keys pressed meanwhile are dropped.
+- A stroke key is dropped when it is read too long after it was pressed, because the page was frozen or hidden.
 
 ## Tests
 

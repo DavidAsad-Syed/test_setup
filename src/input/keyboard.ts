@@ -1,4 +1,5 @@
 import type { PlayerInput, Stroke } from '../core/input';
+import { MAX_PRESS_AGE } from '../core/tuning';
 
 const ARROWS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 
@@ -17,17 +18,19 @@ function aimFor({ x, z }: PlayerInput['move']): PlayerInput['aim'] {
 }
 
 /**
- * Listens to `target` (the window in the game). `read` gives the input of one step, and `forget`
- * drops the presses that are not read yet.
+ * Listens to `target` (the window in the game). `read` gives the input of one step. `clock` gives the
+ * real time in milliseconds, like `timeStamp` in the events: the time of a frame can be old.
  */
-export function createKeyboard(target: EventTarget): {
+export function createKeyboard(
+  target: EventTarget,
+  clock = () => performance.now(),
+): {
   read(): PlayerInput;
-  forget(): void;
   dispose(): void;
 } {
   const held = new Set<string>();
   // Presses not read yet: a quick tap is not lost.
-  const presses: Stroke[] = [];
+  const presses: { stroke: Stroke; time: number }[] = [];
   const listeners = new AbortController();
 
   const axis = (negative: string, positive: string) =>
@@ -49,24 +52,27 @@ export function createKeyboard(target: EventTarget): {
       held.add(event.code);
     }
     const stroke = STROKES.get(event.code);
-    if (stroke && !event.repeat) presses.push(stroke);
+    if (stroke && !event.repeat) presses.push({ stroke, time: event.timeStamp });
   });
   listen('keyup', ({ code }) => held.delete(code));
-  const forget = () => {
-    presses.length = 0;
-  };
   const release = () => {
     held.clear();
-    forget();
+    presses.length = 0;
+  };
+  /** The oldest press not read yet, without those that are too old to be played. */
+  const nextStroke = () => {
+    const oldest = clock() - MAX_PRESS_AGE * 1000;
+    let press = presses.shift();
+    while (press && press.time < oldest) press = presses.shift();
+    return press?.stroke ?? null;
   };
   listen('blur', release);
 
   return {
     read() {
       const current = move();
-      return { move: current, aim: aimFor(current), stroke: presses.shift() ?? null };
+      return { move: current, aim: aimFor(current), stroke: nextStroke() };
     },
-    forget,
     dispose() {
       listeners.abort();
       release();
