@@ -23,11 +23,12 @@ function start(): void {
   const tick = createLoop(createKeyboard(window), createRandom(Date.now()));
   const frame = (now: number) => {
     const state = tick(now);
+    const { position, target } = state.sides.player;
     draw({
-      player: state.player.position,
+      player: position,
       ball: state.ball.position,
-      swinging: isSwinging(state),
-      zone: state.target,
+      swinging: isSwinging(state, 'player'),
+      zone: target,
     });
     requestAnimationFrame(frame);
   };
