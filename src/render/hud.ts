@@ -15,16 +15,16 @@ export function hudText(
   const points = `${score.points.player} - ${score.points.bot}`;
   const winner = winnerOf(score);
   const serve = winner ? '' : `${SERVES[serverOf(score)]} · `;
-  const lines: string[] = [];
+  // The reason first, then the result: a line in two messages in a row would be read twice.
+  let message = '';
   if (end && end.age < NEXT_SERVE_DELAY) {
     const reason = end.reason.charAt(0).toUpperCase() + end.reason.slice(1);
-    lines.push(end.loser ? `${reason}: ${POINTS[opponent(end.loser)]}` : `${reason}: serve again`);
-  }
-  if (winner) {
+    message = end.loser ? `${reason}: ${POINTS[opponent(end.loser)]}` : `${reason}: serve again`;
+  } else if (winner) {
     const { [winner]: won, [opponent(winner)]: lost } = score.points;
-    lines.push(`${WINS[winner]} ${won} - ${lost}`, 'Enter: play again');
+    message = `${WINS[winner]} ${won} - ${lost}\nEnter: play again`;
   }
-  return { score: `You ${points} Bot\n${serve}Level: ${level}`, message: lines.join('\n') };
+  return { score: `You ${points} Bot\n${serve}Level: ${level}`, message };
 }
 
 /** Adds the text to `container`, as HTML that screen readers announce when it changes. */

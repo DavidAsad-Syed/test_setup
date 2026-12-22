@@ -59,9 +59,10 @@ describe('R1: the end of the set', () => {
     });
   });
 
-  it('keeps the reason of the last point for a short time', () => {
-    expect(textAt(11, 0, { ...end, age: 0 }).message).toBe(
-      'Out: your point\nYou win 11 - 0\nEnter: play again',
+  it('gives the reason of the last point first, then the result, so nothing is read twice', () => {
+    expect(textAt(11, 0, { ...end, age: 0 }).message).toBe('Out: your point');
+    expect(textAt(11, 0, { ...end, age: NEXT_SERVE_DELAY }).message).toBe(
+      'You win 11 - 0\nEnter: play again',
     );
   });
 });
