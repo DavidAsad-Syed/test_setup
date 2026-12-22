@@ -17,7 +17,7 @@ ESLint accepts only the imports of this table in the four folders and in `src/lo
 
 ## Data model
 
-- `MatchState`: the ball and its phase, the player, the target zone. Plain data that can be serialised. Still to come: score, server, the bot, last event.
+- `MatchState`: the ball and its phase, the player, the target zone. Plain data that can be serialised. Still to come: the score (which also gives the server), the bot, last event.
 - `Ball`: position, velocity, spin.
 - `PlayerInput`: movement direction, aim, optional stroke. The player and the bot produce the same type (R18).
 - `GameEvent`: bounce, hit, net, let, point with its reason, match end.
