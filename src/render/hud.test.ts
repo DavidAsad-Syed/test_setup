@@ -50,12 +50,12 @@ describe('R1: the end of the set', () => {
   const end = { loser: 'bot', reason: 'out', age: 60 } as const;
 
   it.each([
-    [11, 7, 'You win'],
-    [10, 12, 'Bot wins'],
+    [11, 7, 'You win 11 - 7'],
+    [10, 12, 'Bot wins 12 - 10'],
   ])('at %i-%i gives the winner, the final score and how to play again', (player, bot, words) => {
     expect(textAt(player, bot, end)).toEqual({
       score: `You ${player} - ${bot} Bot\nLevel: Normal`,
-      message: `${words} ${player} - ${bot}\nEnter: play again`,
+      message: `${words}\nEnter: play again`,
     });
   });
 

@@ -20,7 +20,10 @@ export function hudText(
     const reason = end.reason.charAt(0).toUpperCase() + end.reason.slice(1);
     lines.push(end.loser ? `${reason}: ${POINTS[opponent(end.loser)]}` : `${reason}: serve again`);
   }
-  if (winner) lines.push(`${WINS[winner]} ${points}`, 'Enter: play again');
+  if (winner) {
+    const { [winner]: won, [opponent(winner)]: lost } = score.points;
+    lines.push(`${WINS[winner]} ${won} - ${lost}`, 'Enter: play again');
+  }
   return { score: `You ${points} Bot\n${serve}Level: ${level}`, message: lines.join('\n') };
 }
 
