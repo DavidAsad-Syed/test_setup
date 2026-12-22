@@ -4,7 +4,7 @@ export default defineConfig({
   // Three.js alone is larger than Vite's default warning limit.
   build: { chunkSizeWarningLimit: 1000 },
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
