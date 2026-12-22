@@ -11,7 +11,7 @@ export type InputSource = { read(): PlayerInput };
  * the state to draw. The steps do not depend on the display rate (R24).
  */
 export function createLoop(input: InputSource, random: Random): (now: number) => MatchState {
-  let state = createMatch(random);
+  let state = createMatch();
   let last: number | undefined;
   let remainder = 0;
 
@@ -21,7 +21,7 @@ export function createLoop(input: InputSource, random: Random): (now: number) =>
     const { steps, rest } = advance(remainder, frameTime);
     remainder = rest;
     for (let i = 0; i < steps; i++) {
-      // The launcher plays for the bot, which only stands there.
+      // The bot only serves: `step` does it for it.
       state = step(state, { player: input.read(), bot: IDLE }, STEP, random);
     }
     return state;

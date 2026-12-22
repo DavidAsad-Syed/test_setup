@@ -20,15 +20,15 @@ One player, on a desktop browser with a keyboard. No account, no data collected.
 
 ## Controls
 
-| Key    | Action                                             |
-| ------ | -------------------------------------------------- |
-| Arrows | Move; while a stroke is prepared, they aim instead |
-| D      | Prepare a drive (flat)                             |
-| S      | Prepare a slice (backspin)                         |
-| F      | Prepare a topspin                                  |
-| Space  | Smash                                              |
-| Enter  | Start, play again                                  |
-| Escape | Pause, resume                                      |
+| Key    | Action                                                        |
+| ------ | ------------------------------------------------------------- |
+| Arrows | Move; while a stroke or a serve is prepared, they aim instead |
+| D      | Prepare a drive (flat)                                        |
+| S      | Prepare a slice (backspin)                                    |
+| F      | Prepare a topspin                                             |
+| Space  | Smash                                                         |
+| Enter  | Start, play again                                             |
+| Escape | Pause, resume                                                 |
 
 Letters are read by physical position, so they work the same on AZERTY, QWERTZ and QWERTY.
 
@@ -42,7 +42,7 @@ Letters are read by physical position, so they work the same on AZERTY, QWERTZ a
 - **R4** A serve bounces once on the server's side, then once on the receiver's side.
 - **R5** A serve that touches the net and is otherwise valid is a let: it is replayed and no point is given.
 - **R6** A side loses the point when its shot does not land on the opponent's side, when the ball bounces twice on its own side, or when it misses a ball that bounced on its side.
-- **R7** A side that hits the ball before it bounces on its own side loses the point (no volley).
+- **R7** A volley is not possible: a stroke waits until the ball has bounced on the side that plays it.
 - **R8** During a rally, a ball that touches the net and still lands on the opponent's side stays in play.
 
 ### Shots
@@ -53,7 +53,7 @@ Letters are read by physical position, so they work the same on AZERTY, QWERTZ a
 - **R12** Topspin dips faster in the air and speeds up after the bounce. Slice floats and slows down after the bounce. A drive has almost no spin.
 - **R13** The spin received changes the reply: against topspin the ball tends to go long, against slice it tends to go into the net. Answering with the suited stroke cancels the effect (slice or drive against topspin, topspin against slice).
 - **R14** A smash is the fastest stroke. It works only on a ball above net height by a set margin; on a lower ball it goes into the net.
-- **R15** On a serve, D, S and F choose the spin and the arrows choose the target. Smash is not available.
+- **R15** On a serve, D, S and F choose the spin and the arrows choose the target. Smash is not available. The server goes back to the middle by itself and stays there until the serve; the bot serves after a short pause.
 
 ### Bot
 
