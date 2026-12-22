@@ -12,7 +12,7 @@ type Point = [x: number, y: number, z: number];
 const SHOULDER = new THREE.Vector3(0.19, 1.36, 0);
 const PADDLE_AT_REST = new THREE.Vector3(0.56, 1.18, -0.24);
 const HAND_TO_PADDLE = new THREE.Vector3(0.08, 0.1, -0.04);
-/** The paddle leaves its rest position when the ball is this close to the point of contact. */
+/** The paddle leaves its rest position when the ball is this close to the reach, where it meets it. */
 const SWING_LENGTH = 0.7;
 
 export interface Player {
@@ -46,7 +46,7 @@ export function createPlayer(shirtColor: number): Player {
       const contact = new THREE.Vector3(
         THREE.MathUtils.clamp(ball.x, -REACH.side, REACH.side),
         THREE.MathUtils.clamp(ball.y, REACH.lowest, REACH.highest),
-        -REACH.front,
+        THREE.MathUtils.clamp(ball.z, -REACH.front, REACH.back),
       );
       const closeness = 1 - Math.abs(ball.z - contact.z) / SWING_LENGTH;
       paddle.position.lerp(contact, Math.max(closeness, 0));
