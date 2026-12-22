@@ -184,3 +184,20 @@ describe('a very fast ball (30 m/s) in one step', () => {
     expect(next.position.z).toBeGreaterThan(0);
   });
 });
+
+describe('an impossible ball', () => {
+  it.each([
+    ['NaN height', ball(vec(0, NaN, 1), NO_SPIN)],
+    ['NaN speed', ball(vec(0, 1, 1), vec(0, NaN, 0))],
+    ['infinite speed', ball(vec(0, 1, 1), vec(0, -Infinity, 0))],
+    ['infinite spin', ball(vec(0, 1, 1), vec(0, 0, -5), vec(Infinity, 0, 0))],
+    ['overflowing speed', ball(vec(0, 1, 1), vec(0, -1e200, 0))],
+  ])('%s: is ignored and comes back unchanged, without any event', (_, impossible) => {
+    expect(stepBall(impossible, STEP)).toEqual({ ball: impossible, events: [] });
+  });
+
+  it.each([1e3, 1e6, 1e9, 1e100])('a speed of %f m/s still gives a finite position', (speed) => {
+    const { position } = stepBall(ball(vec(0, 1, 1), vec(0, -speed, -speed)), STEP).ball;
+    expect(Object.values(position).every(Number.isFinite)).toBe(true);
+  });
+});

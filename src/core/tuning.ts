@@ -22,3 +22,49 @@ export const NET_CLIP_KEEP = 0.7;
 
 /** Share of the speed and spin kept by a ball that the net stops and sends back. */
 export const NET_STOP_KEEP = 0.15;
+
+/**
+ * The strokes: `speed` is the average one along the table, unless the ball needs a higher and slower
+ * path to clear the net. `spin` is in rad/s, topspin above 0 and slice below. A topspin gains speed at
+ * the bounce only if spin * ball radius is above the speed of the ball (R12).
+ */
+export const STROKES = {
+  drive: { speed: 6.5, spin: 15 },
+  topspin: { speed: 5.5, spin: 450 },
+  slice: { speed: 4, spin: -150 },
+} as const;
+
+/** Longest flight of a shot before its bounce. */
+export const MAX_FLIGHT = 1.2;
+
+export const PLAYER_SPEED = 2.6;
+
+/**
+ * Where the player can hit the ball, around their feet: `side` to the left and right, `front` towards
+ * the net, `back` behind. The heights are above the floor; the lowest one is above the table, because
+ * a ball hit from below it would go through the top.
+ */
+export const REACH = { side: 0.5, front: 0.45, back: 0.25, lowest: 0.79, highest: 1.9 } as const;
+
+/** How long a prepared stroke waits for the ball (R9). */
+export const PREPARATION_TIME = 1.2;
+
+/** A stroke key pressed longer ago than this, while the page was frozen or hidden, is dropped. */
+export const MAX_PRESS_AGE = 0.3;
+
+/** After a swing in the air, how long no stroke can start (R9). */
+export const RECOVERY_TIME = 0.4;
+
+/** The ball launcher: a random value is drawn in each [min, max]. */
+export const LAUNCHER = {
+  height: 1.1,
+  z: -1.5,
+  x: [-0.5, 0.5],
+  /** Where the ball bounces on the player's side. */
+  targetX: [-0.6, 0.6],
+  targetZ: [0.8, 1.1],
+  speed: [3, 3.5],
+} as const;
+
+/** Pause between the end of a ball and the next one. */
+export const NEXT_BALL_DELAY = 0.8;

@@ -4,6 +4,8 @@ import { TABLE } from '../core/table';
 
 const HEIGHT = 3.5;
 const DISTANCE_BEHIND = 2.6;
+/** How far in front of the player it looks: the floor under a ball in reach stays in view (R23). */
+const LOOK_AHEAD = 1.35;
 const FIELD_OF_VIEW = 36;
 /** Share of the player's sideways position that the view follows: it keeps the paddle in view. */
 const SIDEWAYS_FOLLOW = 0.35;
@@ -23,6 +25,6 @@ export function aimCamera(
   const widening = Math.max(1, NARROWEST_ASPECT / camera.aspect);
   camera.fov = MathUtils.radToDeg(2 * Math.atan(halfHeight * widening));
   camera.position.set(player.x, HEIGHT, player.z + DISTANCE_BEHIND);
-  camera.lookAt(player.x * SIDEWAYS_FOLLOW, TABLE.height, 0);
+  camera.lookAt(player.x * SIDEWAYS_FOLLOW, TABLE.height, player.z - LOOK_AHEAD);
   camera.updateProjectionMatrix();
 }

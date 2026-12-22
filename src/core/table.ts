@@ -9,7 +9,7 @@ export const TABLE = {
 } as const;
 
 /** Where the player can stand, in metres: their side of the table and a little on each side of it. */
-export const PLAYER_AREA = { minX: -1.4, maxX: 1.4, minZ: 1.7, maxZ: 3 } as const;
+export const PLAYER_AREA = { minX: -1.4, maxX: 1.4, minZ: 1.7, maxZ: 2.4 } as const;
 
 /** Whether a point is over or under the table top, its edges included. */
 export function withinTableEdges({ x, z }: { x: number; z: number }): boolean {

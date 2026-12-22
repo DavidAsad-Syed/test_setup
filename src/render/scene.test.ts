@@ -30,10 +30,11 @@ function lastDrawing(): [Scene, PerspectiveCamera] {
 it('draws the player, the ball and the zone it receives, each time', () => {
   const { draw } = createScene(container);
   const views = [
-    { player: { x: 1, y: 0, z: 2 }, ball: { x: 0.2, y: 1, z: -1 }, zone: null },
+    { player: { x: 1, y: 0, z: 2 }, ball: { x: 0.2, y: 1, z: -1 }, swinging: false, zone: null },
     {
       player: { x: -1, y: 0, z: 2.5 },
       ball: { x: -0.4, y: 1.4, z: 0.6 },
+      swinging: true,
       zone: { side: 'right', depth: 'short' },
     },
   ] as const;
@@ -55,7 +56,7 @@ it('follows the size of the window', () => {
   const { draw } = createScene(container);
   Object.assign(page, { innerWidth: 800, innerHeight: 600 });
   page.dispatchEvent(new Event('resize'));
-  draw({ player: { x: 0, y: 0, z: 2 }, ball: { x: 0, y: 1, z: 0 }, zone: null });
+  draw({ player: { x: 0, y: 0, z: 2 }, ball: { x: 0, y: 1, z: 0 }, swinging: false, zone: null });
 
   expect(renderer.setSize).toHaveBeenLastCalledWith(800, 600);
   expect(lastDrawing()[1].aspect).toBeCloseTo(4 / 3);

@@ -68,18 +68,25 @@ describe('stroke keys', () => {
     expect(keyboard.read().stroke).toBeNull();
   });
 
-  it('keeps a stroke pressed and released between two reads, with its aim', () => {
+  it('keeps a stroke pressed and released between two reads', () => {
+    const { keyboard, down, up } = setup();
+    down('KeyF');
+    up('KeyF');
+    expect(keyboard.read()).toEqual({ ...IDLE, stroke: 'topspin' });
+    expect(keyboard.read()).toEqual(IDLE);
+  });
+
+  it('R10: gives the aim held at the read, not the one held at the press', () => {
     const { keyboard, down, up } = setup();
     down('ArrowLeft');
     down('KeyF');
-    up('KeyF');
     up('ArrowLeft');
+    down('ArrowUp');
     expect(keyboard.read()).toEqual({
-      move: { x: 0, z: 0 },
-      aim: { side: 'left', depth: 'middle' },
+      move: { x: 0, z: -1 },
+      aim: { side: 'centre', depth: 'long' },
       stroke: 'topspin',
     });
-    expect(keyboard.read()).toEqual(IDLE);
   });
 
   it('delivers two quick presses in order, one per read', () => {
@@ -112,8 +119,9 @@ describe('browser behaviour', () => {
     expect(keyboard.read()).toEqual(IDLE);
   });
 
-  it('releases every key when the window loses the focus', () => {
+  it('releases every key and drops the presses when the window loses the focus', () => {
     const { keyboard, down, blur } = setup();
+    down('KeyD');
     down('ArrowLeft');
     down('ArrowUp');
     blur();
