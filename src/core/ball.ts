@@ -1,4 +1,4 @@
-import { TABLE } from './table';
+import { TABLE, withinTableEdges } from './table';
 import { DRAG, GRAVITY, GRIP, MAGNUS, NET_CLIP_KEEP, NET_STOP_KEEP, RESTITUTION } from './tuning';
 
 export type Vec3 = Readonly<{ x: number; y: number; z: number }>;
@@ -65,11 +65,11 @@ function firstContact(start: Vec3, end: Vec3): Contact | undefined {
 function meetTable(start: Vec3, end: Vec3): Contact | undefined {
   const share = shareToFall(TABLE_CONTACT, start, end);
   if (share === undefined) return undefined;
-  const { x, z } = between(start, end, share);
-  if (Math.abs(x) > TABLE.width / 2 || Math.abs(z) > TABLE.length / 2) return undefined;
+  const point = between(start, end, share);
+  if (!withinTableEdges(point)) return undefined;
   return {
     share,
-    event: { type: 'bounce', side: z > 0 ? 'player' : 'bot' },
+    event: { type: 'bounce', side: point.z > 0 ? 'player' : 'bot' },
     react: (ball) => bounce(ball, TABLE_CONTACT),
   };
 }

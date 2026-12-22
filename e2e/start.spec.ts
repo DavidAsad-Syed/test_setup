@@ -1,16 +1,37 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
-test('the page starts and draws the table without any error', async ({ page }) => {
+/** The errors the page reports, filled in as they come. */
+function collectErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text());
   });
+  return errors;
+}
+
+test('the page starts and draws the table without any error', async ({ page }) => {
+  const errors = collectErrors(page);
 
   await page.goto('/');
 
   await expect(page.locator('canvas')).toBeVisible();
   await expect(page.locator('#error')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('the picture follows a resized or very narrow window without any error', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+
+  for (const size of [
+    { width: 60, height: 700 },
+    { width: 1000, height: 40 },
+    { width: 900, height: 600 },
+  ]) {
+    await page.setViewportSize(size);
+    await expect.poll(() => page.locator('canvas').boundingBox()).toEqual({ x: 0, y: 0, ...size });
+  }
   expect(errors).toEqual([]);
 });
 

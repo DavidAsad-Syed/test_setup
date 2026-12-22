@@ -42,10 +42,10 @@ ESLint enforces these imports, and `tests/layers.test.ts` checks that it does. `
 
 ## Tests
 
-| Level      | Tool                 | Covers                                                       |
-| ---------- | -------------------- | ------------------------------------------------------------ |
-| Unit       | Vitest               | `core`, `bot`, `input`: rules R1 to R20                      |
-| End to end | Playwright, Chromium | the page starts, a match starts, keys work, no console error |
+| Level      | Tool                 | Covers                                                        |
+| ---------- | -------------------- | ------------------------------------------------------------- |
+| Unit       | Vitest               | `core`, `bot`, `input`: R1 to R20; camera and marks: R21, R23 |
+| End to end | Playwright, Chromium | the page starts, a match starts, keys work, no console error  |
 
 ## Rejected options
 
