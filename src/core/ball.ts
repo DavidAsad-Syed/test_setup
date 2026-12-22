@@ -13,7 +13,7 @@ export type BallEvent = { type: 'bounce'; side: Side } | { type: 'net' } | { typ
 export const BALL_RADIUS = 0.02;
 
 /** Height of the ball's centre when it touches the table. */
-const TABLE_CONTACT = TABLE.height + BALL_RADIUS;
+export const TABLE_CONTACT = TABLE.height + BALL_RADIUS;
 const NET_TOP = TABLE.height + TABLE.netHeight;
 
 /** Something met after a `share` (0 to 1) of the movement, and how the ball reacts to it. */
@@ -22,13 +22,15 @@ type Contact = { share: number; event: BallEvent; react: (ball: Ball) => Ball };
 /**
  * Moves the ball by `dt` seconds and lists what it touched, in order.
  * The movement is swept, so a fast ball cannot jump over the table or the net.
+ * An impossible ball (invalid number, speed that overflows) is ignored: it comes back unchanged.
  */
 export function stepBall(ball: Ball, dt: number): { ball: Ball; events: BallEvent[] } {
   const events: BallEvent[] = [];
   const pull = acceleration(ball);
   let current = ball;
   let timeLeft = dt;
-  let end = add(add(ball.position, ball.velocity, dt), pull, dt ** 2 / 2);
+  let end = fly(ball, dt, pull).position;
+  if (!Number.isFinite(end.x + end.y + end.z)) return { ball, events };
 
   for (;;) {
     const contact = firstContact(current.position, end);
@@ -42,6 +44,15 @@ export function stepBall(ball: Ball, dt: number): { ball: Ball; events: BallEven
     // Without `pull`, the ball always leaves what it touched, so this loop ends.
     end = add(current.position, current.velocity, timeLeft);
   }
+}
+
+/** Moves the ball by `dt` seconds as if there were nothing to touch. */
+export function fly(ball: Ball, dt: number, pull = acceleration(ball)): Ball {
+  return {
+    position: add(add(ball.position, ball.velocity, dt), pull, dt ** 2 / 2),
+    velocity: add(ball.velocity, pull, dt),
+    spin: ball.spin,
+  };
 }
 
 function acceleration({ velocity: v, spin: s }: Ball): Vec3 {
