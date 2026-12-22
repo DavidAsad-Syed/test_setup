@@ -413,11 +413,24 @@ describe('from one rally to the next', () => {
     expect(next.rally.hitter).toBe('bot');
   });
 
-  it('does not serve with a stroke prepared during the pause', () => {
-    const prepared = run(lost, DRIVE, NEXT_SERVE_DELAY - 2 * STEP);
-    expect(prepared.sides.player.action.type).not.toBe('ready');
-    const next = run(prepared, IDLE, 1);
-    expect(next.rally.serve?.type).toBe('held');
+  it.each(BOTH_SIDES)('R15: the %s does not serve with a stroke prepared before', (server) => {
+    const pause = run(server === 'player' ? lost : mirrored(lost), IDLE, NEXT_SERVE_DELAY - 0.5);
+    const prepared = run(pause, DRIVE, 0.5 - 2 * STEP, server);
+    expect(prepared.rally.end).not.toBeNull();
+    expect(prepared.sides[server].action.type).toBe('preparing');
+    const next = run(prepared, IDLE, 0.5);
+    expect(next.rally).toMatchObject({ hitter: server, serve: { type: 'held' } });
+  });
+
+  it.each(BOTH_SIDES)('the %s moves and prepares while the other side holds the serve', (side) => {
+    const held = side === 'bot' ? start : mirrored(start);
+    const walked = run(held, LEFT_LONG, 0.1, side);
+    expect(walked.rally).toMatchObject({ hitter: opponent(side), serve: { type: 'held' } });
+    const from = seenFrom(side, held.sides[side].position);
+    const to = seenFrom(side, walked.sides[side].position);
+    expect(Math.hypot(to.x - from.x, to.z - from.z)).toBeCloseTo(PLAYER_SPEED * 0.1);
+    expect(to.x).toBeLessThan(from.x);
+    expect(play(walked, DRIVE, side).sides[side].action.type).toBe('preparing');
   });
 
   it('R1: starts no rally once the set is won, and the score stays', () => {
