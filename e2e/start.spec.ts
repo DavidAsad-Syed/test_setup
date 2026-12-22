@@ -72,3 +72,22 @@ test('R15: D serves, then the arrows move the player, without any error', async 
   await expect.poll(corner).not.toBe(before);
   expect(errors).toEqual([]);
 });
+
+test('R22: the score, the server and the level follow the match', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+
+  const [score, message] = [page.locator('#score'), page.locator('#message')];
+  await expect(score).toHaveText('You 0 - 0 Bot\nYour serve · Level: Normal', {
+    useInnerText: true,
+  });
+  await expect(score).toHaveRole('status');
+  await expect(message).toHaveRole('status');
+  await expect(message).toBeEmpty();
+
+  // The player serves, then stands still: whoever misses, a point is given.
+  await page.keyboard.press('KeyD');
+  await expect(message).toContainText('point');
+  await expect(score).not.toContainText('0 - 0');
+  expect(errors).toEqual([]);
+});
