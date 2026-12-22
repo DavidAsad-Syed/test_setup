@@ -1,4 +1,4 @@
-import type { Side } from './ball';
+import { opponent, type Side } from './ball';
 
 /** The score of one set. The winner and the server follow from it, so they are not stored. */
 export type Score = Readonly<{
@@ -10,8 +10,6 @@ const SET_POINTS = 11;
 const WINNING_LEAD = 2;
 /** From this many points each (10-10), the serve changes every point. */
 const DEUCE = SET_POINTS - 1;
-
-const opponent = (side: Side): Side => (side === 'player' ? 'bot' : 'player');
 
 /** 0-0. The player serves first in the first set, then the first server alternates (R3). */
 export function newSet(previous?: Score): Score {
