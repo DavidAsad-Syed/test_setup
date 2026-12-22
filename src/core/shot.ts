@@ -18,7 +18,8 @@ const LONGER = 1.06;
  */
 export function aimShot(from: Vec3, target: Spot, { speed, spin }: ShotStyle): Ball | null {
   const distance = Math.hypot(target.x - from.x, target.z - from.z);
-  for (let time = distance / speed; time <= MAX_FLIGHT; time *= LONGER) {
+  // At least one step: straight above the contact point, the distance is 0.
+  for (let time = Math.max(distance / speed, STEP); time <= MAX_FLIGHT; time *= LONGER) {
     const ball = solveFlight(from, target, spin, time);
     if (ball && reachesTable(ball)) return ball;
   }

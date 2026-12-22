@@ -89,6 +89,8 @@ describe('a contact point with no path to the aimed zone', () => {
       { x: 0, y: 0.02, z: 0.001 },
       { x: 0, y: 1, z: 0 },
       { x: 40, y: 0, z: 60 },
+      // Straight below a target.
+      { ...zoneCentre({ side: 'centre', depth: 'middle' }), y: 0.3 },
       { ...zoneCentre({ side: 'left', depth: 'short' }), y: 0.8 },
     ]) {
       for (const aim of ZONES) {
