@@ -1,9 +1,9 @@
-import { stepBall, type Ball, type BallEvent, type Vec3 } from './ball';
-import type { PlayerInput, Stroke } from './input';
+import { opponent, stepBall, type Ball, type BallEvent, type Side, type Vec3 } from './ball';
+import type { Inputs, PlayerInput, Stroke } from './input';
 import { launchBall } from './launcher';
 import type { Random } from './random';
 import { strike, withinReach } from './stroke';
-import { PLAYER_AREA } from './table';
+import { PLAYER_AREA, seenFrom, START_POSITION } from './table';
 import { NEXT_BALL_DELAY, PLAYER_SPEED, PREPARATION_TIME, RECOVERY_TIME } from './tuning';
 import type { Zone } from './zones';
 
@@ -12,62 +12,83 @@ export type Action =
   | { type: 'preparing'; stroke: Stroke; timeLeft: number }
   | { type: 'recovering'; timeLeft: number };
 
-/**
- * Where the ball is in its life: `incoming` until it bounces on the player's side, `playable` until it
- * is hit, `returned` until it bounces on the far side, `landed` until it touches anything else.
- */
-export type BallPhase =
-  { type: 'incoming' | 'playable' | 'returned' | 'landed' } | { type: 'over'; timeLeft: number };
+export type SideState = Readonly<{
+  /** Where the feet are. */
+  position: Vec3;
+  action: Action;
+  /**
+   * The zone this side aims at while it prepares a stroke, then the target of its ball until the other
+   * side hits it or the rally is over.
+   */
+  target: Zone | null;
+}>;
+
+/** Who lost the rally and why (R6). `timeLeft` is the pause before the next ball. */
+export type RallyEnd = Readonly<{
+  loser: Side;
+  reason: 'net' | 'out' | 'double bounce' | 'missed';
+  timeLeft: number;
+}>;
+
+export type Rally = Readonly<{
+  /** The side that sent the ball. The launcher sends it for the bot. */
+  hitter: Side;
+  /** Whether that shot has bounced on the other side, which can then hit it. */
+  bounced: boolean;
+  /** Whether that shot touched the net before it bounced there. */
+  netTouched: boolean;
+  /** Null while the ball is in play. */
+  end: RallyEnd | null;
+}>;
 
 export type MatchState = Readonly<{
-  /** `position` is where the feet are. */
-  player: Readonly<{ position: Vec3; action: Action }>;
+  sides: Readonly<Record<Side, SideState>>;
   ball: Ball;
-  phase: BallPhase;
-  /** The aimed zone while a stroke is prepared, then the target of the ball until it is over. */
-  target: Zone | null;
+  rally: Rally;
 }>;
 
 const READY: Action = { type: 'ready' };
 
-/** Whether the player is hitting the ball, just did, or is about to. */
-export function isSwinging({ player, phase }: MatchState): boolean {
-  if (phase.type === 'playable') return player.action.type === 'preparing';
-  return phase.type === 'returned';
+/** Whether `side` is hitting the ball, just did, or is about to. */
+export function isSwinging({ sides, rally }: MatchState, side: Side): boolean {
+  if (rally.end) return false;
+  if (rally.hitter === side) return !rally.bounced;
+  return rally.bounced && sides[side].action.type === 'preparing';
 }
 
 export function createMatch(random: Random): MatchState {
-  return {
-    player: { position: { x: 0, y: 0, z: 2 }, action: READY },
-    ball: launchBall(random),
-    phase: { type: 'incoming' },
+  const start = (side: Side): SideState => ({
+    position: seenFrom(side, START_POSITION),
+    action: READY,
     target: null,
+  });
+  return {
+    sides: { player: start('player'), bot: start('bot') },
+    ball: launchBall(random),
+    rally: shotBy('bot'),
   };
 }
 
 /** The state after `dt` seconds. */
-export function step(
-  state: MatchState,
-  input: PlayerInput,
-  dt: number,
-  random: Random,
-): MatchState {
-  return hitWhenPossible(movePlayer(moveBall(state, dt, random), input, dt), input);
+export function step(state: MatchState, inputs: Inputs, dt: number, random: Random): MatchState {
+  const { sides, ball, rally } = moveBall(state, dt, random);
+  const moved = {
+    player: moveSide('player', sides.player, inputs.player, dt),
+    bot: moveSide('bot', sides.bot, inputs.bot, dt),
+  };
+  return hitWhenPossible({ sides: moved, ball, rally }, inputs);
 }
 
-function movePlayer(state: MatchState, input: PlayerInput, dt: number): MatchState {
-  const { position } = state.player;
-  let action = afterTime(state.player.action, dt);
+function moveSide(side: Side, state: SideState, input: PlayerInput, dt: number): SideState {
+  let action = afterTime(state.action, dt);
   if (action.type === 'ready' && input.stroke) {
     action = { type: 'preparing', stroke: input.stroke, timeLeft: PREPARATION_TIME };
   }
-  if (action.type === 'preparing') {
-    return { ...state, player: { position, action }, target: input.aim };
-  }
-  const swungInTheAir = state.player.action.type === 'preparing';
+  if (action.type === 'preparing') return { ...state, action, target: input.aim };
+  const swungInTheAir = state.action.type === 'preparing';
   return {
-    ...state,
-    player: { position: walk(position, input.move, dt), action },
+    position: seenFrom(side, walk(seenFrom(side, state.position), input.move, dt)),
+    action,
     target: swungInTheAir ? null : state.target,
   };
 }
@@ -79,6 +100,7 @@ function afterTime(action: Action, dt: number): Action {
   return action.type === 'preparing' ? { type: 'recovering', timeLeft: RECOVERY_TIME } : READY;
 }
 
+/** `position` is as the side that walks sees it, like `move`. */
 function walk({ x, y, z }: Vec3, move: PlayerInput['move'], dt: number): Vec3 {
   // Not faster in diagonal.
   const distance = (PLAYER_SPEED * dt) / Math.max(1, Math.hypot(move.x, move.z));
@@ -91,37 +113,73 @@ function walk({ x, y, z }: Vec3, move: PlayerInput['move'], dt: number): Vec3 {
 }
 
 function moveBall(state: MatchState, dt: number, random: Random): MatchState {
-  if (state.phase.type === 'over') {
-    const timeLeft = state.phase.timeLeft - dt;
-    if (timeLeft <= 0) return { ...state, ball: launchBall(random), phase: { type: 'incoming' } };
-    return { ...state, ball: stepBall(state.ball, dt).ball, phase: { type: 'over', timeLeft } };
+  const { sides, rally } = state;
+  if (rally.end) {
+    const timeLeft = rally.end.timeLeft - dt;
+    if (timeLeft <= 0) return { sides, ball: launchBall(random), rally: shotBy('bot') };
+    const ball = stepBall(state.ball, dt).ball;
+    return { sides, ball, rally: { ...rally, end: { ...rally.end, timeLeft } } };
   }
   const { ball, events } = stepBall(state.ball, dt);
-  const phase = events.reduce(afterEvent, state.phase);
-  return { ...state, ball, phase, target: phase.type === 'over' ? null : state.target };
+  const next = events.reduce((before, event) => afterEvent(before, event, ball), rally);
+  if (!next.end) return { sides, ball, rally: next };
+  const player = { ...sides.player, target: null };
+  return { sides: { player, bot: { ...sides.bot, target: null } }, ball, rally: next };
 }
 
-function afterEvent(phase: BallPhase, event: BallEvent): BallPhase {
-  if (event.type === 'net' || phase.type === 'over') return phase;
-  if (event.type === 'bounce') {
-    if (phase.type === 'incoming' && event.side === 'player') return { type: 'playable' };
-    if (phase.type === 'returned' && event.side === 'bot') return { type: 'landed' };
-  }
-  return { type: 'over', timeLeft: NEXT_BALL_DELAY };
+const shotBy = (hitter: Side): Rally => ({
+  hitter,
+  bounced: false,
+  netTouched: false,
+  end: null,
+});
+
+/** `ball` is the ball after the event. */
+function afterEvent(rally: Rally, event: BallEvent, ball: Ball): Rally {
+  if (rally.end) return rally;
+  const { hitter, bounced } = rally;
+  if (event.type === 'net') return bounced ? rally : { ...rally, netTouched: true };
+  const onReceiverSide = event.type === 'bounce' && event.side !== hitter;
+  if (onReceiverSide && !bounced) return { ...rally, bounced: true };
+
+  const end = (loser: Side, reason: RallyEnd['reason']): Rally => ({
+    ...rally,
+    end: { loser, reason, timeLeft: NEXT_BALL_DELAY },
+  });
+  if (bounced) return end(opponent(hitter), onReceiverSide ? 'double bounce' : 'missed');
+  // A ball that clips the net, crosses it and lands too far is out.
+  const crossed = seenFrom(hitter, ball.position).z < 0;
+  return end(hitter, rally.netTouched && !crossed ? 'net' : 'out');
 }
 
-/** R7, R9: a prepared stroke hits the ball once it has bounced on the player's side and is in reach. */
-function hitWhenPossible(state: MatchState, { aim }: PlayerInput): MatchState {
-  const { position, action } = state.player;
+/** R7, R9: a prepared stroke hits the ball once it has bounced on its side and is in reach. */
+function hitWhenPossible(state: MatchState, inputs: Inputs): MatchState {
+  const { sides, rally } = state;
+  const side = opponent(rally.hitter);
+  const { position, action } = sides[side];
+  const contact = seenFrom(side, state.ball.position);
   const canHit =
     action.type === 'preparing' &&
-    state.phase.type === 'playable' &&
-    withinReach(position, state.ball.position);
+    rally.bounced &&
+    !rally.end &&
+    withinReach(seenFrom(side, position), contact);
   if (!canHit) return state;
+
+  const sent = strike(contact, action.stroke, inputs[side].aim);
+  const other = sides[rally.hitter];
+  // The ball no longer goes to the target of the other side, which can already aim its next stroke.
+  const otherTarget = other.action.type === 'preparing' ? other.target : null;
   return {
-    ...state,
-    player: { position, action: READY },
-    ball: strike(state.ball.position, action.stroke, aim),
-    phase: { type: 'returned' },
+    sides: {
+      ...sides,
+      [side]: { ...sides[side], action: READY },
+      [rally.hitter]: { ...other, target: otherTarget },
+    },
+    ball: {
+      position: seenFrom(side, sent.position),
+      velocity: seenFrom(side, sent.velocity),
+      spin: seenFrom(side, sent.spin),
+    },
+    rally: shotBy(side),
   };
 }

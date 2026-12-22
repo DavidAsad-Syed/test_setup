@@ -4,12 +4,11 @@ import { STEP } from './clock';
 import { launchBall } from './launcher';
 import { createRandom } from './random';
 import { withinReach } from './stroke';
-import { PLAYER_AREA } from './table';
+import { PLAYER_AREA, START_POSITION } from './table';
 import { PLAYER_SPEED } from './tuning';
 
 const random = createRandom(7);
 const BALLS = Array.from({ length: 200 }, () => launchBall(random));
-const START = { x: 0, y: 0, z: 2 };
 
 describe('the ball launcher', () => {
   it('sends a ball that bounces once on the side of the player, then goes past the table', () => {
@@ -34,7 +33,7 @@ describe('the ball launcher', () => {
         // The first half second is left to see the ball coming.
         const walked = PLAYER_SPEED * Math.max(time - 0.5, 0);
         const x = Math.min(Math.abs(ball.position.x), walked, PLAYER_AREA.maxX);
-        return withinReach({ ...START, x: Math.sign(ball.position.x) * x }, ball.position);
+        return withinReach({ ...START_POSITION, x: Math.sign(ball.position.x) * x }, ball.position);
       };
       while (!(bounced && reachable())) {
         const { ball: next, events } = stepBall(ball, STEP);

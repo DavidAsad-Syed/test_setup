@@ -1,5 +1,5 @@
 import { advance, STEP } from './core/clock';
-import type { PlayerInput } from './core/input';
+import { IDLE, type PlayerInput } from './core/input';
 import type { Random } from './core/random';
 import { createMatch, step, type MatchState } from './core/step';
 
@@ -20,7 +20,10 @@ export function createLoop(input: InputSource, random: Random): (now: number) =>
     last = now;
     const { steps, rest } = advance(remainder, frameTime);
     remainder = rest;
-    for (let i = 0; i < steps; i++) state = step(state, input.read(), STEP, random);
+    for (let i = 0; i < steps; i++) {
+      // The launcher plays for the bot, which only stands there.
+      state = step(state, { player: input.read(), bot: IDLE }, STEP, random);
+    }
     return state;
   };
 }

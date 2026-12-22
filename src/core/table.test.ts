@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PLAYER_AREA, surfaceBelow, TABLE } from './table';
+import { PLAYER_AREA, seenFrom, START_POSITION, surfaceBelow, TABLE } from './table';
 
 describe('R23: the surface that receives the shadow of the ball', () => {
   it('is the table when the ball is above it, edges included', () => {
@@ -18,4 +18,21 @@ describe('R23: the surface that receives the shadow of the ball', () => {
 
 it('keeps the player behind their end of the table', () => {
   expect(PLAYER_AREA.minZ).toBeGreaterThan(TABLE.length / 2);
+});
+
+describe('what a side sees', () => {
+  const point = { x: 0.3, y: 1, z: -1.2 };
+
+  it('is the table as it is for the player, and after a half turn for the bot', () => {
+    expect(seenFrom('player', point)).toEqual(point);
+    expect(seenFrom('bot', point)).toEqual({ x: -0.3, y: 1, z: 1.2 });
+    expect(seenFrom('bot', seenFrom('bot', point))).toEqual(point);
+  });
+
+  it('puts the start position inside the area', () => {
+    expect(START_POSITION.x).toBeGreaterThan(PLAYER_AREA.minX);
+    expect(START_POSITION.x).toBeLessThan(PLAYER_AREA.maxX);
+    expect(START_POSITION.z).toBeGreaterThan(PLAYER_AREA.minZ);
+    expect(START_POSITION.z).toBeLessThan(PLAYER_AREA.maxZ);
+  });
 });
