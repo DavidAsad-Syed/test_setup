@@ -7,11 +7,14 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 type Point = [x: number, y: number, z: number];
 
-/** A right-handed character made of simple shapes. Its origin is on the floor and it faces -z. */
+/**
+ * A right-handed character made of simple shapes. Its origin is on the floor and it faces -z.
+ * The body is see-through, so that it does not hide a ball coming at it (R23).
+ */
 export function createPlayer(): THREE.Group {
-  const shirt = new THREE.MeshStandardMaterial({ color: 0xf2f4f7 });
-  const shorts = new THREE.MeshStandardMaterial({ color: 0x2b3a55 });
-  const skin = new THREE.MeshStandardMaterial({ color: 0xd9a07a });
+  const shirt = seeThrough(0xf2f4f7);
+  const shorts = seeThrough(0x2b3a55);
+  const skin = seeThrough(0xd9a07a);
   const rubber = new THREE.MeshStandardMaterial({ color: 0xd62839 });
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(HEAD_RADIUS), skin);
@@ -21,6 +24,7 @@ export function createPlayer(): THREE.Group {
   const hand: Point = [0.48, 1.08, -0.2];
   const paddle = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.015, 24), rubber);
   paddle.position.set(0.56, 1.18, -0.24);
+  paddle.name = 'paddle';
   paddle.rotation.x = Math.PI / 2;
 
   return new THREE.Group().add(
@@ -33,6 +37,10 @@ export function createPlayer(): THREE.Group {
     createLimb(hand, paddle.position.toArray(), 0.015, shorts),
     paddle,
   );
+}
+
+function seeThrough(color: number): THREE.Material {
+  return new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.35 });
 }
 
 /** A rounded bar between two points. */

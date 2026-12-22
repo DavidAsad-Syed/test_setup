@@ -31,6 +31,8 @@ export function createWorld(): { scene: THREE.Scene; update: (view: View) => voi
 
   const player = createPlayer();
   player.name = 'player';
+  // Painted after the ball's shadow, which must show through the body.
+  player.renderOrder = 1;
   const ball = new THREE.Mesh(
     new THREE.SphereGeometry(BALL_RADIUS),
     new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x666666 }),
@@ -74,7 +76,9 @@ function createMark(geometry: THREE.BufferGeometry, color: number, opacity: numb
 
 function createFloor(): THREE.Group {
   const size = 30;
-  const floor = new THREE.Group().add(
+  const floor = new THREE.Group();
+  floor.name = 'floor';
+  floor.add(
     new THREE.Mesh(
       new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2),
       new THREE.MeshStandardMaterial({ color: 0x5a3a33 }),
@@ -100,6 +104,7 @@ function createTable(): THREE.Group {
     new THREE.BoxGeometry(TABLE.width, TOP_THICKNESS, TABLE.length),
     new THREE.MeshStandardMaterial({ color: 0x1f5fa8 }),
   );
+  top.name = 'table top';
   top.position.y = TABLE.height - TOP_THICKNESS / 2;
 
   const net = new THREE.Mesh(
@@ -108,7 +113,8 @@ function createTable(): THREE.Group {
   );
   net.position.y = TABLE.height + TABLE.netHeight / 2;
 
-  const table = new THREE.Group().add(top, net);
+  const legs = new THREE.Group();
+  legs.name = 'legs';
   const legHeight = TABLE.height - TOP_THICKNESS;
   const leg = new THREE.BoxGeometry(LEG_SIZE, legHeight, LEG_SIZE);
   const metal = new THREE.MeshStandardMaterial({ color: 0x9aa5b1 });
@@ -116,8 +122,8 @@ function createTable(): THREE.Group {
     for (const z of [-1.1, 1.1]) {
       const mesh = new THREE.Mesh(leg, metal);
       mesh.position.set(x, legHeight / 2, z);
-      table.add(mesh);
+      legs.add(mesh);
     }
   }
-  return table;
+  return new THREE.Group().add(top, net, legs);
 }

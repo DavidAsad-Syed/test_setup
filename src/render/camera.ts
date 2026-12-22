@@ -2,9 +2,11 @@ import { MathUtils, type PerspectiveCamera } from 'three';
 import type { Vec3 } from '../core/ball';
 import { TABLE } from '../core/table';
 
-const HEIGHT = 3.3;
-const DISTANCE_BEHIND = 2.4;
-const FIELD_OF_VIEW = 34;
+const HEIGHT = 3.5;
+const DISTANCE_BEHIND = 2.6;
+const FIELD_OF_VIEW = 36;
+/** Share of the player's sideways position that the view follows: it keeps the paddle in view. */
+const SIDEWAYS_FOLLOW = 0.35;
 /** Narrower windows get a taller field of view, so that the table is never cut at the sides. */
 const NARROWEST_ASPECT = 4 / 3;
 
@@ -21,6 +23,6 @@ export function aimCamera(
   const widening = Math.max(1, NARROWEST_ASPECT / camera.aspect);
   camera.fov = MathUtils.radToDeg(2 * Math.atan(halfHeight * widening));
   camera.position.set(player.x, HEIGHT, player.z + DISTANCE_BEHIND);
-  camera.lookAt(0, TABLE.height, 0);
+  camera.lookAt(player.x * SIDEWAYS_FOLLOW, TABLE.height, 0);
   camera.updateProjectionMatrix();
 }

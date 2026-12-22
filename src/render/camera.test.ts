@@ -1,9 +1,9 @@
-import { PerspectiveCamera, Vector3 } from 'three';
+import { Box3, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../core/ball';
 import { PLAYER_AREA, TABLE } from '../core/table';
 import { aimCamera } from './camera';
-import { PLAYER_HEIGHT } from './player';
+import { createPlayer, PLAYER_HEIGHT } from './player';
 
 const { minX, maxX, minZ, maxZ } = PLAYER_AREA;
 const between = (min: number, max: number) =>
@@ -27,6 +27,19 @@ function expectInView(point: Vector3, camera: PerspectiveCamera) {
   for (const value of [x, y, z]) expect(Math.abs(value)).toBeLessThan(1);
 }
 
+/** The corners of the box around the paddle, for a player standing at `position`. */
+function paddleCorners(position: Vec3): Vector3[] {
+  const player = createPlayer();
+  player.position.copy(position);
+  player.updateMatrixWorld();
+  const paddle = player.getObjectByName('paddle');
+  if (!paddle) throw new Error('The player has no paddle');
+  const { min, max } = new Box3().setFromObject(paddle);
+  return [min.x, max.x].flatMap((x) =>
+    [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => new Vector3(x, y, z))),
+  );
+}
+
 describe('R21: the camera shows the whole table from behind the player', () => {
   it.each([
     ['16:9', 1600, 900],
@@ -36,6 +49,16 @@ describe('R21: the camera shows the whole table from behind the player', () => {
     for (const player of reachable) {
       const camera = cameraFor(player, width, height);
       for (const corner of corners) expectInView(corner, camera);
+    }
+  });
+
+  it.each([
+    ['16:9', 1600, 900],
+    ['4:3', 1200, 900],
+  ])('keeps the whole paddle in view from every position at %s', (_, width, height) => {
+    for (const player of reachable) {
+      const camera = cameraFor(player, width, height);
+      for (const corner of paddleCorners(player)) expectInView(corner, camera);
     }
   });
 
