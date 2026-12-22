@@ -1,0 +1,79 @@
+# Product specification
+
+## Goal
+
+A 3D table tennis game in the browser. The player sees the table from behind their own character (third person) and plays against a bot whose difficulty they choose. Every shot is a decision: which stroke, which spin, where the ball goes.
+
+This is a throwaway project: it also serves to try the sprint workflow end to end.
+
+## Users
+
+One player, on a desktop browser with a keyboard. No account, no data collected.
+
+## Flows
+
+1. **Start**: open the page, choose the difficulty, press Enter.
+2. **Rally**: move, choose a stroke, aim, watch the ball land and the bot reply.
+3. **Point**: the score updates, the reason is shown (net, out, double bounce...), the next serve starts.
+4. **End**: the winner is shown; play again, or change the difficulty.
+5. **Pause**: Escape pauses and resumes.
+
+## Controls
+
+| Key    | Action                                                 |
+| ------ | ------------------------------------------------------ |
+| Arrows | Move; held when a stroke key is pressed, they also aim |
+| D      | Drive (flat)                                           |
+| S      | Slice (backspin)                                       |
+| F      | Topspin                                                |
+| Space  | Smash                                                  |
+| Enter  | Start, play again                                      |
+| Escape | Pause, resume                                          |
+
+Letters are read by physical position, so they work the same on AZERTY, QWERTZ and QWERTY.
+
+## Business rules
+
+### Match
+
+- **R1** A match is one set. The first side with at least 11 points and a 2-point lead wins.
+- **R2** The serve changes every 2 points. From 10-10 it changes every point.
+- **R3** The player serves first in the first match. The first server alternates at each "play again".
+- **R4** A serve bounces once on the server's side, then once on the receiver's side.
+- **R5** A serve that touches the net and is otherwise valid is a let: it is replayed and no point is given.
+- **R6** A side loses the point when its shot does not land on the opponent's side, when the ball bounces twice on its own side, or when it misses a ball that bounced on its side.
+- **R7** A side that hits the ball before it bounces on its own side loses the point (no volley).
+- **R8** During a rally, a ball that touches the net and still lands on the opponent's side stays in play.
+
+### Shots
+
+- **R9** A stroke hits the ball only if the ball is within reach when the key is pressed. Otherwise it is a swing in the air, followed by a short recovery time.
+- **R10** Aim: left/right choose the side, up/down choose long or short, no arrow means the centre. That gives 9 target zones on the opponent's side.
+- **R11** The better the timing, the closer the ball lands to the target. Bad timing can send it out or into the net.
+- **R12** Topspin dips faster in the air and speeds up after the bounce. Slice floats and slows down after the bounce. A drive has almost no spin.
+- **R13** The spin received changes the reply: against topspin the ball tends to go long, against slice it tends to go into the net. Answering with the suited stroke cancels the effect (slice or drive against topspin, topspin against slice).
+- **R14** A smash is the fastest stroke. It works only on a ball above net height by a set margin; on a lower ball it goes into the net.
+- **R15** On a serve, D, S and F choose the spin and the arrows choose the target. Smash is not available.
+
+### Bot
+
+- **R16** Three levels: Easy, Normal, Hard. The level can change only between matches.
+- **R17** The level changes the bot's movement speed, reaction time, aiming error and choice of strokes. It never changes the physics or the rules.
+- **R18** The bot plays under the same limits as the player: same reach, same strokes, no teleporting.
+- **R19** Easy never smashes. Normal and Hard smash high balls.
+- **R20** Over simulated matches against the same reference opponent, Hard wins more often than Normal, and Normal more often than Easy.
+
+### Display
+
+- **R21** The camera stays behind and above the player and always shows the whole table.
+- **R22** The score, the server and the level are always visible during a match.
+- **R23** The ball has a shadow on the table, and the aimed zone is highlighted, so that depth can be read.
+- **R24** The game speed does not depend on the screen's refresh rate.
+
+## Out of scope
+
+Multiplayer, mobile and touch, gamepad, accounts, online ranking, several sets, doubles, sidespin, imported 3D models (simple shapes only), sound.
+
+## Open questions
+
+None.
