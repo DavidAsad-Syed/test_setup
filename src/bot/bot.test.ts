@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { stepBall, type Vec3 } from '../core/ball';
+import type { Vec3 } from '../core/ball';
 import { STEP } from '../core/clock';
 import { IDLE, type PlayerInput, type Stroke } from '../core/input';
 import { shotBy } from '../core/rally';
 import { createRandom } from '../core/random';
 import { newSet, winnerOf } from '../core/score';
 import { createMatch, step, type MatchState } from '../core/step';
-import { strike, withinReach } from '../core/stroke';
+import { strike } from '../core/stroke';
 import { PLAYER_AREA, seenFrom, START_POSITION } from '../core/table';
+import { canReach } from '../core/testing';
 import { PLAYER_SPEED } from '../core/tuning';
 import { ZONES, type Zone } from '../core/zones';
 import { createBot } from './bot';
@@ -39,40 +40,17 @@ function watch(state: MatchState, level: Level, seconds: number, seed = 1): Matc
   return states;
 }
 
-/** Whether a side that walks at once to the best place can hit the ball that comes to the bot. */
-function isReachable(state: MatchState): boolean {
-  const feet = feetOf(state);
-  const { minX, maxX, minZ, maxZ } = PLAYER_AREA;
-  const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
-  let ball = state.ball;
-  let bounced = false;
-  for (let time = STEP; time < 3; time += STEP) {
-    const next = stepBall(ball, STEP);
-    ball = next.ball;
-    for (const event of next.events) {
-      const onItsSide = event.type === 'bounce' && event.side === 'bot';
-      if (event.type === 'floor' || (bounced && onItsSide)) return false;
-      bounced ||= onItsSide;
-    }
-    const { x, y, z } = seenFrom('bot', ball.position);
-    const place = {
-      x: clamp(clamp(feet.x, x - 0.49, x + 0.49), minX, maxX),
-      y: 0,
-      z: clamp(clamp(feet.z, z - 0.24, z + 0.44), minZ, maxZ),
-    };
-    const walk = Math.hypot(place.x - feet.x, place.z - feet.z) / PLAYER_SPEED;
-    if (bounced && walk <= time && withinReach(place, { x, y, z })) return true;
-  }
-  return false;
-}
-
 /** Sets against a player who is always under the ball, and plays any stroke to any zone. */
-function rally(level: Level, seconds: number, seed: number) {
+function rally(level: Level, seconds: number, seed: number, strokes = STROKES, zones = ZONES) {
   const random = createRandom(seed);
   const choices = createRandom(seed + 1);
   const pick = <T>(list: readonly T[]) => list[Math.floor(choices() * list.length)] as T;
   const bot = createBot(level);
+  const next = (): PlayerInput => ({ ...IDLE, aim: pick(zones), stroke: pick(strokes) });
   const seen = {
+    /** Without the serves. */
+    sent: 0,
+    sentBack: 0,
     reachable: 0,
     returned: 0,
     strokes: new Set<string>(),
@@ -80,11 +58,15 @@ function rally(level: Level, seconds: number, seed: number) {
     places: [] as Vec3[],
   };
   let state = createMatch();
-  let input: PlayerInput = { ...IDLE, aim: pick(ZONES), stroke: pick(STROKES) };
+  let input = next();
   let reachable = false;
+  let served = false;
   for (let i = 0; i < seconds / STEP; i++) {
     const { x, z } = state.ball.position;
-    const player = { ...state.sides.player, position: { x, y: 0, z: Math.max(z, 1.7) } };
+    const player = {
+      ...state.sides.player,
+      position: { x, y: 0, z: Math.max(z, PLAYER_AREA.minZ) },
+    };
     const { hitter, serve, end } = state.rally;
     const serves = hitter === 'player' && serve?.type === 'held';
     const receives = hitter === 'bot' && serve?.type !== 'held' && !end;
@@ -103,11 +85,14 @@ function rally(level: Level, seconds: number, seed: number) {
     if (now.end || now.serve?.type === 'held') continue;
     if (now.hitter === hitter && serve?.type !== 'held') continue;
     if (now.hitter === 'player') {
-      input = { ...IDLE, aim: pick(ZONES), stroke: pick(STROKES) };
-      reachable = isReachable(state);
+      input = next();
+      served = now.serve !== null;
+      if (!served) seen.sent++;
+      reachable = canReach('bot', feetOf(state), PLAYER_SPEED, state.ball);
       if (reachable) seen.reachable++;
     } else if (now.serve === null) {
       if (reachable) seen.returned++;
+      if (!served) seen.sentBack++;
       const { action } = before.sides.bot;
       if (action.type === 'preparing') seen.strokes.add(action.stroke);
       seen.zones.add(JSON.stringify(inputs.bot.aim));
@@ -123,6 +108,14 @@ describe('R18: the bot in a rally', () => {
     expect(normal.reachable).toBeGreaterThan(100);
     expect(normal.share).toBeGreaterThanOrEqual(0.7);
     expect(normal.share).toBeLessThanOrEqual(0.95);
+  });
+
+  it('returns between 40% and 90% of the short slices', () => {
+    const short = ZONES.filter(({ depth }) => depth === 'short');
+    const { sent, sentBack } = rally(NORMAL, 400, 5, ['slice'], short);
+    expect(sent).toBeGreaterThan(50);
+    expect(sentBack / sent).toBeGreaterThanOrEqual(0.4);
+    expect(sentBack / sent).toBeLessThanOrEqual(0.9);
   });
 
   it('varies its strokes and its zones', () => {
@@ -227,6 +220,29 @@ describe('the decisions of the bot', () => {
       reason: 'missed',
     });
     for (const state of states) expect(feetOf(state).x).toBeLessThanOrEqual(PLAYER_AREA.maxX);
+  });
+
+  it('runs to a ball that nobody could reach, without a stroke', () => {
+    const aim = { side: 'left', depth: 'short' } as const;
+    const ball = strike({ x: 0, y: 0.8, z: 0.4 }, 'slice', aim);
+    expect(canReach('bot', START_POSITION, Infinity, ball)).toBe(false);
+    const states = watch({ ...hitTo(aim), ball }, FLAWLESS, 1);
+    const last = states.find(({ rally }) => rally.end) ?? start;
+    expect(last.rally.end).toMatchObject({ loser: 'bot', reason: 'double bounce' });
+    expect(feetOf(last).z).toBeLessThan(PLAYER_AREA.minZ + 0.05);
+    expect(last.sides.bot.action.type).toBe('ready');
+  });
+
+  it('walks back to the middle once the rally is over, even if the ball comes to it', () => {
+    const coming = hitTo({ side: 'right', depth: 'long' }, 'topspin');
+    const beside = seenFrom('bot', { ...START_POSITION, x: -0.8 });
+    const over: MatchState = {
+      ...coming,
+      sides: { ...coming.sides, bot: { ...coming.sides.bot, position: beside } },
+      rally: { ...coming.rally, end: { loser: 'player', reason: 'net', age: 0 } },
+    };
+    expect(canReach('bot', feetOf(over), 0, over.ball)).toBe(true);
+    expect(feetOf(watch(over, FLAWLESS, 0.4).at(-1) ?? over).x).toBeCloseTo(0, 1);
   });
 
   it('lets a ball go when it does not land on its side', () => {

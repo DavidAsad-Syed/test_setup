@@ -18,7 +18,7 @@ export type Level = Readonly<{
 export const NORMAL: Level = {
   speed: 1,
   reactionTime: 0.25,
-  aimingError: 0.35,
+  aimingError: 0.45,
   strokes: { drive: 5, topspin: 3, slice: 2 },
 };
 

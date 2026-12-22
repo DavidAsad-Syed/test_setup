@@ -22,7 +22,7 @@ export function seenFrom(side: Side, { x, y, z }: Vec3): Vec3 {
  * Where a side can stand, in metres and as it sees itself: its end of the table and a little on each
  * side of it.
  */
-export const PLAYER_AREA = { minX: -1.4, maxX: 1.4, minZ: 1.7, maxZ: 2.4 } as const;
+export const PLAYER_AREA = { minX: -1.4, maxX: 1.4, minZ: 1.45, maxZ: 2.4 } as const;
 
 /** Where the feet of a side are at the start of a match, as it sees itself. */
 export const START_POSITION: Vec3 = { x: 0, y: 0, z: 2 };

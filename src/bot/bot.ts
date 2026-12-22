@@ -101,24 +101,24 @@ function followBall({ ball, rally }: MatchState, now: number): Point[] {
 
 /**
  * The closest place where the bot can be in time for the ball. If it is late everywhere, the place
- * where it is the least late. If the ball never comes in reach, the middle.
+ * where it is the least late. If the ball never comes in reach, as close as it can get.
  */
 function chooseSpot(path: readonly Point[], feet: Vec3, now: number, speed: number): Vec3 {
   const { minX, maxX, minZ, maxZ } = PLAYER_AREA;
-  const [best] = path
-    .map(({ time, position: { x, y, z } }) => {
-      const spot = {
-        x: clamp(clamp(feet.x, x - COMFORTABLE_SIDE, x + COMFORTABLE_SIDE), minX, maxX),
-        y: feet.y,
-        z: clamp(z + COMFORTABLE_FRONT, minZ, maxZ),
-      };
-      const walk = walkTime(feet, spot, speed);
-      const late = Math.max(walk - (time - now), 0);
-      return { spot, walk, late, inReach: withinReach(spot, { x, y, z }) };
-    })
+  const places = path.map(({ time, position: { x, y, z } }) => {
+    const spot = {
+      x: clamp(clamp(feet.x, x - COMFORTABLE_SIDE, x + COMFORTABLE_SIDE), minX, maxX),
+      y: feet.y,
+      z: clamp(z + COMFORTABLE_FRONT, minZ, maxZ),
+    };
+    const walk = walkTime(feet, spot, speed);
+    const late = Math.max(walk - (time - now), 0);
+    return { spot, walk, late, inReach: withinReach(spot, { x, y, z }) };
+  });
+  const [best] = places
     .filter(({ inReach }) => inReach)
     .toSorted((a, b) => a.late - b.late || a.walk - b.walk);
-  return best?.spot ?? START_POSITION;
+  return (best ?? places.at(-1))?.spot ?? START_POSITION;
 }
 
 /** It walks in diagonal first, then straight: `move` has no other direction. */
