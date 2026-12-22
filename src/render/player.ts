@@ -25,8 +25,8 @@ export interface Player {
  * A right-handed character made of simple shapes. Its origin is on the floor and it faces -z.
  * The body is see-through, so that it does not hide a ball coming at it (R23).
  */
-export function createPlayer(): Player {
-  const shirt = seeThrough(0xf2f4f7);
+export function createPlayer(shirtColor: number): Player {
+  const shirt = seeThrough(shirtColor);
   const shorts = seeThrough(0x2b3a55);
   const skin = seeThrough(0xd9a07a);
   const rubber = new THREE.MeshStandardMaterial({ color: 0xd62839 });

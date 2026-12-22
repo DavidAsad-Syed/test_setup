@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { STEP } from './core/clock';
 import { IDLE, type PlayerInput } from './core/input';
 import { createRandom } from './core/random';
 import { createKeyboard } from './input/keyboard';
 import { createLoop } from './loop';
+
+const stillBot = () => IDLE;
 
 describe('R24: the game does not depend on the refresh rate', () => {
   /** Plays 5 seconds: walks to the left, then keeps a topspin ready with the arrow still held. */
@@ -13,7 +16,7 @@ describe('R24: the game does not depend on the refresh rate', () => {
       aim: { side: 'left', depth: 'long' },
       stroke: seconds > 0.5 ? 'topspin' : null,
     });
-    const tick = createLoop({ read }, createRandom(3));
+    const tick = createLoop({ read }, stillBot, createRandom(3));
     let landed = false;
     let state = tick(0);
     for (let frame = 1; frame <= 5 * framesPerSecond; frame++) {
@@ -38,6 +41,7 @@ describe('stroke presses', () => {
     let clock = 0;
     const loop = createLoop(
       createKeyboard(target, () => clock),
+      stillBot,
       createRandom(3),
     );
     loop(0);
@@ -97,6 +101,22 @@ describe('stroke presses', () => {
 });
 
 it('draws a first frame without moving anything', () => {
-  const tick = createLoop({ read: () => IDLE }, createRandom(3));
+  const tick = createLoop({ read: () => IDLE }, stillBot, createRandom(3));
   expect(tick(123_456)).toEqual(tick(123_456));
+});
+
+it('R18: gives each side its own input, and the bot the state it plays in', () => {
+  const left: PlayerInput = { ...IDLE, move: { x: -1, z: 0 } };
+  const back: PlayerInput = { ...IDLE, move: { x: 0, z: 1 } };
+  const random = createRandom(3);
+  const bot = vi.fn(() => back);
+  const tick = createLoop({ read: () => left }, bot, random);
+  const first = tick(0);
+  const { player, bot: other } = tick(50).sides;
+
+  expect(bot).toHaveBeenNthCalledWith(1, first, STEP, random);
+  expect(player.position.x).toBeLessThan(0);
+  expect(player.position.z).toBe(first.sides.player.position.z);
+  expect(other.position.x).toBe(0);
+  expect(other.position.z).toBeLessThan(first.sides.bot.position.z);
 });

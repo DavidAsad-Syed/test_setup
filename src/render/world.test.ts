@@ -11,6 +11,8 @@ const view: View = {
   player: { x: 0.4, y: 0, z: 2 },
   ball: { x: 0.2, y: 1.3, z: -0.5 },
   swinging: false,
+  bot: { x: -0.5, y: 0, z: -2 },
+  botSwinging: false,
   zone: null,
 };
 
@@ -142,4 +144,20 @@ it('draws the player standing on the floor at their position', () => {
   const box = new Box3().setFromObject(player);
   expect(box.min.y).toBeCloseTo(0);
   expect(box.max.y).toBeCloseTo(PLAYER_HEIGHT);
+});
+
+describe('the bot', () => {
+  it('stands on its side and faces the player', () => {
+    const bot = show({})('bot');
+    expect(bot.position).toMatchObject(view.bot);
+    expect(new Box3().setFromObject(bot).max.z).toBeGreaterThan(view.bot.z + 0.2);
+  });
+
+  it('meets the ball with its own paddle, not with the one of the player', () => {
+    const ball = { x: view.bot.x + 0.3, y: 1.2, z: view.bot.z + REACH.front };
+    const find = show({ botSwinging: true, ball });
+    const paddle = find('bot').getObjectByName('paddle')?.getWorldPosition(new Vector3());
+    expect(paddle?.distanceTo(new Vector3().copy(ball))).toBeCloseTo(0);
+    expect(find('paddle').position).toMatchObject(show({})('paddle').position);
+  });
 });

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BALL_RADIUS, type Vec3 } from '../core/ball';
-import { surfaceBelow, TABLE } from '../core/table';
+import { seenFrom, surfaceBelow, TABLE } from '../core/table';
 import { type Zone, ZONE_SIZE, zoneCentre } from '../core/zones';
 import { createPlayer } from './player';
 
@@ -8,9 +8,12 @@ import { createPlayer } from './player';
 export interface View {
   /** Where the player stands: y is the height of their feet. */
   player: Vec3;
-  ball: Vec3;
   /** Whether the player's paddle goes for the ball. */
   swinging: boolean;
+  /** The same for the bot, which faces the player. */
+  bot: Vec3;
+  botSwinging: boolean;
+  ball: Vec3;
   /** The aimed zone, or null when there is none. */
   zone: Zone | null;
 }
@@ -31,10 +34,13 @@ export function createWorld(): { scene: THREE.Scene; update: (view: View) => voi
   scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 2), sun);
   scene.add(createFloor(), createTable());
 
-  const { figure: player, swingAt } = createPlayer();
+  const { figure: player, swingAt } = createPlayer(0xf2f4f7);
   player.name = 'player';
   // Painted after the ball's shadow, which must show through the body.
   player.renderOrder = 1;
+  const { figure: bot, swingAt: botSwingAt } = createPlayer(0xff8c42);
+  bot.name = 'bot';
+  bot.rotation.y = Math.PI;
   const ball = new THREE.Mesh(
     new THREE.SphereGeometry(BALL_RADIUS),
     new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x666666 }),
@@ -50,7 +56,7 @@ export function createWorld(): { scene: THREE.Scene; update: (view: View) => voi
   zone.name = 'zone';
   // See-through shapes are sorted by distance: without this the zone can cover the shadow.
   zone.renderOrder = -1;
-  scene.add(player, ball, shadow, zone);
+  scene.add(player, bot, ball, shadow, zone);
 
   return {
     scene,
@@ -58,6 +64,9 @@ export function createWorld(): { scene: THREE.Scene; update: (view: View) => voi
       player.position.copy(view.player);
       ball.position.copy(view.ball);
       swingAt(view.swinging ? ball.position.clone().sub(player.position) : null);
+      bot.position.copy(view.bot);
+      const fromBot = seenFrom('bot', ball.position.clone().sub(bot.position));
+      botSwingAt(view.botSwinging ? new THREE.Vector3().copy(fromBot) : null);
       shadow.position.set(view.ball.x, surfaceBelow(view.ball) + SHADOW_LIFT, view.ball.z);
       zone.visible = view.zone !== null;
       if (view.zone) {

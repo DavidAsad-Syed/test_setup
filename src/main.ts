@@ -1,3 +1,5 @@
+import { createBot } from './bot/bot';
+import { NORMAL } from './bot/tuning';
 import { createRandom } from './core/random';
 import { isSwinging } from './core/step';
 import { createKeyboard } from './input/keyboard';
@@ -20,14 +22,16 @@ function start(): void {
     return;
   }
   const { draw } = scene;
-  const tick = createLoop(createKeyboard(window), createRandom(Date.now()));
+  const tick = createLoop(createKeyboard(window), createBot(NORMAL), createRandom(Date.now()));
   const frame = (now: number) => {
     const state = tick(now);
     const { position, target } = state.sides.player;
     draw({
       player: position,
-      ball: state.ball.position,
       swinging: isSwinging(state, 'player'),
+      bot: state.sides.bot.position,
+      botSwinging: isSwinging(state, 'bot'),
+      ball: state.ball.position,
       zone: target,
     });
     requestAnimationFrame(frame);
