@@ -1,11 +1,12 @@
 import { Box3, Material, Mesh, PerspectiveCamera, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { createMatch, type MatchState } from '../core/step';
 import { PLAYER_AREA, TABLE } from '../core/table';
 import { REACH } from '../core/tuning';
 import { zoneCentre } from '../core/zones';
 import { aimCamera } from './camera';
 import { PLAYER_HEIGHT } from './player';
-import { createWorld, type View } from './world';
+import { createWorld, viewOf, type View } from './world';
 
 const view: View = {
   player: { x: 0.4, y: 0, z: 2 },
@@ -159,5 +160,34 @@ describe('the bot', () => {
     const paddle = find('bot').getObjectByName('paddle')?.getWorldPosition(new Vector3());
     expect(paddle?.distanceTo(new Vector3().copy(ball))).toBeCloseTo(0);
     expect(find('paddle').position).toMatchObject(show({})('paddle').position);
+  });
+});
+
+describe('the view of a match', () => {
+  const match = createMatch();
+  const { player, bot } = match.sides;
+
+  it('shows each side where it is, and the aimed zone of the player only', () => {
+    const zone = { side: 'left', depth: 'long' } as const;
+    const state: MatchState = {
+      ...match,
+      sides: { player: { ...player, target: zone }, bot: { ...bot, target: null } },
+    };
+    expect(viewOf(state)).toEqual({
+      player: player.position,
+      swinging: false,
+      bot: bot.position,
+      botSwinging: false,
+      ball: match.ball.position,
+      zone,
+    });
+  });
+
+  it.each([
+    ['player', { swinging: true, botSwinging: false }],
+    ['bot', { swinging: false, botSwinging: true }],
+  ] as const)('swings the paddle of the %s when it hits', (hitter, swings) => {
+    const state: MatchState = { ...match, rally: { ...match.rally, hitter, serve: null } };
+    expect(viewOf(state)).toMatchObject(swings);
   });
 });

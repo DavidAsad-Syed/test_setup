@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BALL_RADIUS, type Vec3 } from '../core/ball';
+import { isSwinging, type MatchState } from '../core/step';
 import { seenFrom, surfaceBelow, TABLE } from '../core/table';
 import { type Zone, ZONE_SIZE, zoneCentre } from '../core/zones';
 import { createPlayer } from './player';
@@ -24,6 +25,19 @@ const LEG_SIZE = 0.06;
 const FLOOR_LINE_LIFT = 0.001;
 const ZONE_LIFT = 0.002;
 const SHADOW_LIFT = 0.004;
+
+/** What a frame shows of `state`: the zone is the one aimed by the player. */
+export function viewOf(state: MatchState): View {
+  const { player, bot } = state.sides;
+  return {
+    player: player.position,
+    swinging: isSwinging(state, 'player'),
+    bot: bot.position,
+    botSwinging: isSwinging(state, 'bot'),
+    ball: state.ball.position,
+    zone: player.target,
+  };
+}
 
 /** Everything that is drawn, without the renderer: it can be tested without a browser. */
 export function createWorld(): { scene: THREE.Scene; update: (view: View) => void } {

@@ -1,10 +1,11 @@
 import { createBot } from './bot/bot';
 import { NORMAL } from './bot/tuning';
 import { createRandom } from './core/random';
-import { isSwinging } from './core/step';
 import { createKeyboard } from './input/keyboard';
 import { createLoop } from './loop';
+import { createHud } from './render/hud';
 import { createScene } from './render/scene';
+import { viewOf } from './render/world';
 
 function showError(message: string): void {
   const box = document.querySelector<HTMLElement>('#error');
@@ -22,18 +23,12 @@ function start(): void {
     return;
   }
   const { draw } = scene;
+  const showText = createHud(document.body, 'Normal');
   const tick = createLoop(createKeyboard(window), createBot(NORMAL), createRandom(Date.now()));
   const frame = (now: number) => {
     const state = tick(now);
-    const { position, target } = state.sides.player;
-    draw({
-      player: position,
-      swinging: isSwinging(state, 'player'),
-      bot: state.sides.bot.position,
-      botSwinging: isSwinging(state, 'bot'),
-      ball: state.ball.position,
-      zone: target,
-    });
+    draw(viewOf(state));
+    showText(state);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

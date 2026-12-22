@@ -16,6 +16,33 @@
       #error {
         padding: 2rem;
       }
+      #score,
+      #message {
+        position: fixed;
+        margin: 0;
+        padding: 0.4rem 0.8rem;
+        border-radius: 0.4rem;
+        background: rgb(0 0 0 / 60%);
+        white-space: pre-line;
+      }
+      #score {
+        top: 0.8rem;
+        right: 0.8rem;
+        text-align: right;
+      }
+      #message {
+        bottom: 1.5rem;
+        left: 50%;
+        transform: translateX(-50%);
+        width: max-content;
+        text-align: center;
+        font-size: 1.4rem;
+      }
+      /* Empty, it stays in the page, so that screen readers announce the text that comes. */
+      #message:empty {
+        padding: 0;
+        background: none;
+      }
     </style>
   </head>
   <body>
