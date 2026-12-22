@@ -6,7 +6,7 @@ const LAYERS = ['core', 'bot', 'input', 'render'];
 
 // Paths into `folders` of src/, plus those starting with one of `others` (regular expressions).
 // After its start, a path never climbs back up, enters another layer, or names main or (outside
-// render) three.
+// render) three. No backslash either: Windows reads it as a slash.
 const importOnly = (folders, others = []) => {
   const starts = [`(\\.\\.?/)+(${folders.join('|')})(/|$)`, ...others].join('|');
   const layers = LAYERS.filter((layer) => !folders.includes(layer)).join('|');
@@ -17,7 +17,7 @@ const importOnly = (folders, others = []) => {
       {
         patterns: [
           {
-            regex: `^(?!(${starts})(?!(.*/)?((\\.\\.|main(\\.ts)?${three})(/|$)|(${layers})/)))`,
+            regex: `^(?!(${starts})(?!.*\\\\|(.*/)?((\\.\\.|main(\\.ts)?${three})(/|$)|(${layers})/)))`,
             message:
               'Not allowed here. Write ./file, or ../<layer>/file for a layer that docs/ARCHITECTURE.md allows.',
           },

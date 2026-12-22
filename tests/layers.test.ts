@@ -43,7 +43,7 @@ async function problems(path: string, code: string) {
 /** The import paths among `paths` that ESLint accepts in the file `file`. */
 async function accepted(file: string, paths: string[]) {
   const found = await Promise.all(
-    paths.map((path) => problems(file, `export { x } from '${path}';\n`)),
+    paths.map((path) => problems(file, `export { x } from ${JSON.stringify(path)};\n`)),
   );
   for (const rules of found) expect([[], ['no-restricted-imports']]).toContainEqual(rules);
   return paths.filter((_, i) => found[i]?.length === 0);
@@ -78,6 +78,11 @@ describe.each(Object.entries(ALLOWED))('layer %s', (layer, allowed) => {
         `./deep/../${up}bot`,
         `${up}core/../loop`,
         `${up}other/sample`,
+        // Windows also reads a backslash as a separator.
+        './..\\render\\world',
+        './..\\main',
+        './deep\\sample',
+        `${up}core/..\\loop`,
       ];
       expect(await accepted(file, [...own, ...out])).toEqual(own);
     });
