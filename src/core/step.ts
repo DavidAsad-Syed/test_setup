@@ -1,13 +1,13 @@
 import { opponent, stepBall, type Ball, type Side } from './ball';
 import { IDLE, type Inputs } from './input';
-import { afterEvent, shotBy, type Rally, type Serve } from './rally';
+import { afterEvent, shotBy, type Rally, type Serve, type Shot } from './rally';
 import type { Random } from './random';
 import { addPoint, newSet, serverOf, winnerOf, type Score } from './score';
 import { ballInHand, drawBotServe, strikeServe } from './serve';
 import { moveSide, READY, walkToStart, type SideState } from './side';
 import { strike, withinReach } from './stroke';
 import { seenFrom, START_POSITION } from './table';
-import { BOT_SERVE, NEXT_SERVE_DELAY } from './tuning';
+import { BOT_SERVE, NEXT_SERVE_DELAY, POWER } from './tuning';
 
 export type MatchState = Readonly<{
   sides: Readonly<Record<Side, SideState>>;
@@ -42,7 +42,7 @@ function startRally({ player, bot }: MatchState['sides'], score: Score): MatchSt
     bot: { ...bot, action: READY, target: null },
   };
   const ball = turned(server, ballInHand(seenFrom(server, sides[server].position)));
-  return { sides, ball, rally: shotBy(server, { type: 'held', time: 0 }), score };
+  return { sides, ball, rally: shotBy(server, null, { type: 'held', time: 0 }), score };
 }
 
 /** The state after `dt` seconds. */
@@ -89,12 +89,13 @@ function holdServe(
       [receiver]: moveSide(receiver, state.sides[receiver], inputs[receiver], dt),
     },
     ball: turned(side, held),
-    rally: shotBy(side, { type: 'held', time }),
+    rally: shotBy(side, null, { type: 'held', time }),
   };
   const inPlace = position.x === START_POSITION.x && position.z === START_POSITION.z;
   if (action.type !== 'preparing' || !inPlace) return waiting;
-  const sent = strikeServe(held.position, action.stroke, input.aim);
-  return send(waiting, side, sent, { type: 'struck' });
+  const shot = { stroke: action.stroke, power: POWER.neutral };
+  const sent = strikeServe(held.position, shot.stroke, input.aim);
+  return send(waiting, side, sent, shot, { type: 'struck' });
 }
 
 /** Moves the ball, and gives the point when the rally ends. */
@@ -130,11 +131,18 @@ function hitWhenPossible(state: MatchState, inputs: Inputs): MatchState {
     withinReach(seenFrom(side, position), contact);
   if (!canHit) return state;
 
-  return send(state, side, strike(contact, action.stroke, inputs[side].aim));
+  const shot = { stroke: action.stroke, power: POWER.neutral };
+  return send(state, side, strike(contact, shot.stroke, inputs[side].aim, shot.power), shot);
 }
 
 /** `side` sends the ball: `sent` is as that side sees it. */
-function send(state: MatchState, side: Side, sent: Ball, serve: Serve | null = null): MatchState {
+function send(
+  state: MatchState,
+  side: Side,
+  sent: Ball,
+  shot: Shot,
+  serve: Serve | null = null,
+): MatchState {
   const { sides } = state;
   const receiver = opponent(side);
   const other = sides[receiver];
@@ -148,7 +156,7 @@ function send(state: MatchState, side: Side, sent: Ball, serve: Serve | null = n
       [receiver]: { ...other, target: otherTarget },
     },
     ball: turned(side, sent),
-    rally: shotBy(side, serve),
+    rally: shotBy(side, shot, serve),
   };
 }
 
