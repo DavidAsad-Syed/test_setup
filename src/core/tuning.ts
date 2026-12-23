@@ -36,9 +36,16 @@ export const STROKES = {
 
 /**
  * How hard a ball is hit, as a multiple of the speed of its stroke. `neutral` changes nothing. Up to
- * `safe` the ball still lands on the aimed zone; above, the part in excess sends it out more and more often.
+ * `safe` the ball is faster and still lands; above, the part in excess sends it out more and more often.
+ * At `full` nearly every ball goes out.
  */
-export const POWER = { neutral: 1, safe: 1.2 } as const;
+export const POWER = { neutral: 1, safe: 1.3, full: 3 } as const;
+
+/**
+ * The charge goes from 0 to 1 in `time` seconds, and stays for `kept` seconds once it stops growing. At
+ * `safe` it gives `POWER.safe`: the red part of the gauge starts there.
+ */
+export const CHARGE = { time: 1.5, safe: 0.6, kept: 1 } as const;
 
 /** Longest flight of a shot before its bounce. */
 export const MAX_FLIGHT = 1.2;

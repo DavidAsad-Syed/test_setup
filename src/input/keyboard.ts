@@ -42,6 +42,10 @@ export function createKeyboard(
   let enter = false;
   // As the last event tells it: with two Shift keys, a release can come without its own event.
   let shift = false;
+  /** Whether Space is held: apart from `held`, because it goes with moving and with aiming. */
+  let space = false;
+  /** Whether the focus was lost since the last read: the charge must not outlive it. */
+  let interrupted = false;
   let serves = false;
   /** Where the arrows aim, or null when they do not. */
   let chosen: Direction | null = null;
@@ -75,12 +79,22 @@ export function createKeyboard(
         tapped = true;
       }
     }
+    if (event.code === 'Space') {
+      event.preventDefault();
+      space = true;
+    }
     const stroke = STROKES.get(event.code);
     if (stroke && !event.repeat) presses.push({ stroke, time: event.timeStamp });
     if (ENTER.has(event.code) && !event.repeat) enter = true;
   });
-  listen('keyup', ({ code, shiftKey }) => {
+  listen('keyup', (event) => {
+    const { code, shiftKey } = event;
     shift = shiftKey;
+    if (code === 'Space') {
+      // Some browsers press a button when Space is released.
+      event.preventDefault();
+      space = false;
+    }
     if (!held.delete(code) || !aims() || !chosen) return;
     // Two arrows are never released at the same instant: the last one keeps the direction of both.
     const { x, z } = direction();
@@ -88,6 +102,7 @@ export function createKeyboard(
   });
   const release = () => {
     held.clear();
+    space = false;
     chosen = null;
     tapped = false;
     presses.length = 0;
@@ -100,7 +115,10 @@ export function createKeyboard(
     while (press && press.time < oldest) press = presses.shift();
     return press?.stroke ?? null;
   };
-  listen('blur', release);
+  listen('blur', () => {
+    release();
+    interrupted = true;
+  });
 
   return {
     read(serving = false) {
@@ -111,7 +129,9 @@ export function createKeyboard(
       const aim = chosen && (aiming || tapped) ? aimFor(chosen) : null;
       tapped = false;
       if (!aiming) chosen = null;
-      return { move: aims() ? { x: 0, z: 0 } : current, aim, stroke: nextStroke() };
+      const charge = interrupted ? 'empty' : space ? 'fill' : null;
+      interrupted = false;
+      return { move: aims() ? { x: 0, z: 0 } : current, aim, stroke: nextStroke(), charge };
     },
     takeEnter() {
       const asked = enter;

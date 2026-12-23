@@ -61,7 +61,7 @@ export function createBot(
       ({ time, position }) =>
         time >= now && time <= now + PREPARE_AHEAD && withinReach(feet, position),
     );
-    return { move, aim: plan.aim, stroke: soon ? plan.stroke : null };
+    return { ...IDLE, move, aim: plan.aim, stroke: soon ? plan.stroke : null };
   };
 }
 

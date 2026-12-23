@@ -174,4 +174,5 @@ const add = (a: Vec3, b: Vec3, k: number): Vec3 => ({
   z: a.z + b.z * k,
 });
 
-const between = (a: Vec3, b: Vec3, share: number): Vec3 => add(a, add(b, a, -1), share);
+/** The point at `share` (0 to 1) of the way from `a` to `b`. */
+export const between = (a: Vec3, b: Vec3, share: number): Vec3 => add(a, add(b, a, -1), share);

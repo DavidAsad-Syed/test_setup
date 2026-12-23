@@ -1,4 +1,5 @@
 import type { Side, Vec3 } from './ball';
+import { nextCharge, NO_CHARGE, type Charge } from './charge';
 import type { PlayerInput, Stroke } from './input';
 import { PLAYER_AREA, seenFrom, START_POSITION } from './table';
 import { PLAYER_SPEED, RECOVERY_TIME } from './tuning';
@@ -14,6 +15,8 @@ export type SideState = Readonly<{
   /** Where the feet are. */
   position: Vec3;
   action: Action;
+  /** It no longer changes once a stroke is chosen, so it is the power of that stroke. */
+  charge: Charge;
   /** The zone chosen for the next stroke, kept until that stroke is played (R10). */
   aim: Zone | null;
   /** The target of the ball it sent, until the other side hits it or the rally is over. */
@@ -25,10 +28,13 @@ export const READY: Action = { type: 'ready' };
 /** A side after `dt` seconds: it walks, and prepares a stroke or recovers meanwhile (R9). */
 export function moveSide(side: Side, state: SideState, input: PlayerInput, dt: number): SideState {
   const action = nextAction(state.action, input.stroke, dt);
+  const chosen =
+    state.action.type === 'preparing' || (state.action.type === 'recovering' && state.action.next);
   return {
     ...state,
     position: seenFrom(side, walk(seenFrom(side, state.position), input.move, dt)),
     action,
+    charge: chosen ? state.charge : nextCharge(state.charge, input.charge, dt),
     aim: input.aim ?? state.aim ?? (action.type === 'preparing' ? CENTRE : null),
   };
 }
@@ -44,11 +50,15 @@ function nextAction(action: Action, asked: Stroke | null, dt: number): Action {
   return stroke ? { type: 'preparing', stroke } : READY;
 }
 
-/** A side when the rally ends: a stroke still prepared is a swing in the air, which uses its aim (R9). */
-export function endRally(state: SideState): SideState {
-  if (state.action.type !== 'preparing') return { ...state, target: null };
+/**
+ * A side when the rally ends: a stroke still prepared is a swing in the air, which uses its aim (R9). The
+ * charge is lost in any case (R25).
+ */
+export function endRally(side: SideState): SideState {
+  const state = { ...side, charge: NO_CHARGE, target: null };
+  if (state.action.type !== 'preparing') return state;
   const action: Action = { type: 'recovering', timeLeft: RECOVERY_TIME, next: null };
-  return { ...state, action, aim: null, target: null };
+  return { ...state, action, aim: null };
 }
 
 /** `position` is as the side that walks sees it, like `move`. */

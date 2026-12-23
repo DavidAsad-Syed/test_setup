@@ -121,7 +121,7 @@ describe('R10: the arrows with Shift', () => {
     const { keyboard, down, blur } = setup();
     down('ArrowLeft', SHIFT);
     blur();
-    expect(keyboard.read()).toEqual(IDLE);
+    expect(keyboard.read()).toEqual({ ...IDLE, charge: 'empty' });
     down('ArrowUp');
     expect(keyboard.read()).toEqual({ ...IDLE, move: { x: 0, z: -1 } });
   });
@@ -165,6 +165,53 @@ describe('stroke keys', () => {
     down('KeyS');
     down('KeyD');
     expect([1, 2, 3].map(() => keyboard.read().stroke)).toEqual(['slice', 'drive', null]);
+  });
+});
+
+describe('R25: Space', () => {
+  const FILL = { ...IDLE, charge: 'fill' };
+
+  it('charges as long as it is held', () => {
+    const { keyboard, down, up } = setup();
+    down('Space');
+    expect(keyboard.read()).toEqual(FILL);
+    down('Space', { repeat: true });
+    expect(keyboard.read()).toEqual(FILL);
+    up('Space');
+    expect(keyboard.read()).toEqual(IDLE);
+  });
+
+  it('leaves the arrows, Shift and the stroke keys as they are', () => {
+    const { keyboard, down, up } = setup();
+    down('Space');
+    down('ArrowLeft');
+    expect(keyboard.read()).toEqual({ ...FILL, move: { x: -1, z: 0 } });
+    up('ArrowLeft');
+    down('ShiftLeft', SHIFT);
+    down('Space', { ...SHIFT, repeat: true });
+    expect(keyboard.read()).toEqual(FILL);
+    expect(keyboard.read(true)).toEqual(FILL);
+    down('ArrowUp', SHIFT);
+    down('KeyS', SHIFT);
+    const aim = { side: 'centre', depth: 'long' };
+    expect(keyboard.read()).toEqual({ ...FILL, aim, stroke: 'slice' });
+  });
+
+  it('empties the charge once when the window loses the focus, even if pressed again at once', () => {
+    const { keyboard, down, blur } = setup();
+    down('Space');
+    blur();
+    down('Space');
+    expect(keyboard.read()).toEqual({ ...IDLE, charge: 'empty' });
+    expect(keyboard.read()).toEqual(FILL);
+  });
+
+  it('neither scrolls the page nor presses a button', () => {
+    const { down, up } = setup();
+    expect(down('Space').defaultPrevented).toBe(true);
+    expect(down('Space', { repeat: true }).defaultPrevented).toBe(true);
+    expect(up('Space').defaultPrevented).toBe(true);
+    expect(up('KeyD').defaultPrevented).toBe(false);
   });
 });
 
@@ -221,6 +268,7 @@ describe('browser behaviour', () => {
     down('ArrowLeft');
     down('ArrowUp');
     blur();
+    expect(keyboard.read()).toEqual({ ...IDLE, charge: 'empty' });
     expect(keyboard.read()).toEqual(IDLE);
   });
 
