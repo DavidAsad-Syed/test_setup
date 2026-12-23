@@ -1,4 +1,5 @@
 import { opponent, stepBall, type Ball, type Side } from './ball';
+import { NO_CHARGE, powerOf } from './charge';
 import { IDLE, type Inputs } from './input';
 import { afterEvent, shotBy, type Rally, type Serve, type Shot } from './rally';
 import type { Random } from './random';
@@ -30,6 +31,7 @@ export function createMatch(score = newSet()): MatchState {
   const start = (side: Side): SideState => ({
     position: seenFrom(side, START_POSITION),
     action: READY,
+    charge: NO_CHARGE,
     aim: null,
     target: null,
   });
@@ -64,7 +66,7 @@ export function step(before: MatchState, inputs: Inputs, dt: number, random: Ran
 
 /**
  * R15: the server goes back to the start position with the ball in hand, and serves from there with the
- * first stroke asked for. The bot's serve is drawn here, whatever its input.
+ * first stroke asked for, without any charge. The bot's serve is drawn here, whatever its input.
  */
 function holdServe(
   state: MatchState,
@@ -80,7 +82,7 @@ function holdServe(
 
   const from = seenFrom(side, state.sides[side].position);
   const position = walkToStart(from, dt);
-  const moved = moveSide(side, state.sides[side], input, dt);
+  const moved = moveSide(side, state.sides[side], { ...input, charge: 'empty' }, dt);
   const { action } = moved;
   const aim = moved.aim ?? CENTRE;
   const server = { ...moved, position: seenFrom(side, position), aim };
@@ -126,7 +128,7 @@ function moveBall(state: MatchState, dt: number): MatchState {
 function hitWhenPossible(state: MatchState): MatchState {
   const { sides, rally } = state;
   const side = opponent(rally.hitter);
-  const { position, action, aim } = sides[side];
+  const { position, action, charge, aim } = sides[side];
   const contact = seenFrom(side, state.ball.position);
   const canHit =
     action.type === 'preparing' &&
@@ -136,7 +138,7 @@ function hitWhenPossible(state: MatchState): MatchState {
     withinReach(seenFrom(side, position), contact);
   if (!canHit) return state;
 
-  const shot = { stroke: action.stroke, power: POWER.neutral };
+  const shot = { stroke: action.stroke, power: powerOf(charge) };
   return send(state, side, strike(contact, shot.stroke, aim, shot.power), shot);
 }
 
@@ -155,7 +157,13 @@ function send(
     sides: {
       ...sides,
       // The aim is used (R10): it becomes the target of the ball, which leaves the one of the other side.
-      [side]: { ...sides[side], action: READY, aim: null, target: sides[side].aim },
+      [side]: {
+        ...sides[side],
+        action: READY,
+        charge: NO_CHARGE,
+        aim: null,
+        target: sides[side].aim,
+      },
       [receiver]: { ...sides[receiver], target: null },
     },
     ball: turned(side, sent),

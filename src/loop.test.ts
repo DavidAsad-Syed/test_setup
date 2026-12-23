@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { STEP } from './core/clock';
-import { IDLE, type PlayerInput } from './core/input';
+import { IDLE, type PlayerInput, type Stroke } from './core/input';
 import { createRandom } from './core/random';
 import { winnerOf } from './core/score';
 import type { MatchState } from './core/step';
+import { CHARGE } from './core/tuning';
 import { createKeyboard } from './input/keyboard';
 import { createLoop } from './loop';
 
@@ -11,31 +12,37 @@ const stillBot = () => IDLE;
 const takeEnter = () => false;
 
 describe('R24: the game does not depend on the refresh rate', () => {
-  /** Plays 5 seconds: serves a topspin, then walks to the left. Nobody returns the serve. */
+  /** Plays 5 seconds: serves a topspin, then charges and walks to the left. Nobody returns the serve. */
   function play(framesPerSecond: number) {
     let seconds = 0;
+    // Only one stroke: a second one would be prepared, and fix the charge.
+    const strokes: Stroke[] = ['topspin'];
     const read = (): PlayerInput => ({
       move: { x: seconds > 0.25 ? -1 : 0, z: 0 },
       aim: { side: 'left', depth: 'long' },
-      stroke: seconds <= 0.25 ? 'topspin' : null,
+      stroke: strokes.pop() ?? null,
+      charge: seconds > 0.25 && seconds <= 0.75 ? 'fill' : null,
     });
     const tick = createLoop({ read, takeEnter }, stillBot, createRandom(3));
     let landed = false;
     let leftmost = 0;
+    let charge = 0;
     let state = tick(0);
     for (let frame = 1; frame <= 5 * framesPerSecond; frame++) {
       seconds = frame / framesPerSecond;
       state = tick(seconds * 1000);
       landed ||= state.rally.hitter === 'player' && state.rally.bounced;
       leftmost = Math.min(leftmost, state.sides.player.position.x);
+      charge = Math.max(charge, state.sides.player.charge.level);
     }
-    return { state, landed, leftmost };
+    return { state, landed, leftmost, charge };
   }
 
   it('gives the same result at 60 and 144 frames per second', () => {
     const slow = play(60);
     expect(slow.landed).toBe(true);
     expect(slow.leftmost).toBeLessThan(-0.5);
+    expect(slow.charge).toBeCloseTo(0.5 / CHARGE.time);
     expect(slow.state.score.points).toEqual({ player: 1, bot: 0 });
     expect(play(144)).toEqual(slow);
   });
@@ -128,6 +135,23 @@ it('R15: the arrows aim without Shift during the serve of the player, then move 
   expect(served.target).toEqual(aiming.aim);
   expect(served.position.x).toBeLessThan(0);
   expect(served.aim).toBeNull();
+});
+
+it('R25: Space held since the serve charges after it, until the window loses the focus', () => {
+  const target = new EventTarget();
+  const send = (type: string, code = '') =>
+    target.dispatchEvent(Object.assign(new Event(type), { code }));
+  const tick = createLoop(createKeyboard(target), stillBot, createRandom(3));
+  const level = (now: number) => tick(now).sides.player.charge.level;
+  tick(0);
+  send('keydown', 'Space');
+  expect(level(50)).toBe(0);
+  send('keydown', 'KeyD');
+  expect(level(100)).toBeGreaterThan(0);
+  expect(level(150)).toBeGreaterThan(0.05);
+  send('blur');
+  expect(level(200)).toBe(0);
+  expect(level(250)).toBe(0);
 });
 
 it('R18: gives each side its own input, and the bot the state it plays in', () => {

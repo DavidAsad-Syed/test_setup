@@ -13,7 +13,7 @@ One player, on a desktop browser with a keyboard. No account, no data collected.
 ## Flows
 
 1. **Start**: open the page, choose the difficulty, press Enter.
-2. **Rally**: move, aim, choose a stroke, watch the ball land and the bot reply.
+2. **Rally**: move, aim, charge the power, choose a stroke, watch the ball land and the bot reply.
 3. **Point**: the score updates, the reason is shown (net, out, double bounce...), the next serve starts.
 4. **End**: the winner is shown; play again, or change the difficulty.
 5. **Pause**: Escape pauses and resumes.
@@ -27,7 +27,7 @@ One player, on a desktop browser with a keyboard. No account, no data collected.
 | D              | Prepare a drive (flat)                     |
 | S              | Prepare a slice (backspin)                 |
 | F              | Prepare a topspin                          |
-| Space          | Smash                                      |
+| Space          | Hold to charge the power of the stroke     |
 | Enter          | Start, play again                          |
 | Escape         | Pause, resume                              |
 
@@ -55,6 +55,7 @@ Letters are read by physical position, so they work the same on AZERTY, QWERTZ a
 - **R13** The spin received changes the reply: against topspin the ball tends to go long, against slice it tends to go into the net. Answering with the suited stroke cancels the effect (slice or drive against topspin, topspin against slice).
 - **R14** A smash is the fastest stroke. It works only on a ball above net height by a set margin; on a lower ball it goes into the net.
 - **R15** On a serve, D, S and F choose the spin and the arrows choose the target, with or without Shift. Smash is not available. The server goes back to the middle by itself and stays there until the serve. A stroke that the server prepared before it holds the ball is dropped, or it would serve at once: the stroke key must be pressed again. The bot serves after a short pause.
+- **R25** Holding Space charges the power of the next stroke, while the side walks and aims. A gauge at the feet of the player shows it. The stroke key fixes the power, then the stroke waits for the ball as in R9. Without any charge, the power is neutral. In the safe part of the gauge, more charge gives a faster ball that still lands: on the aimed zone, or deeper on the same side when the net leaves no room for a faster ball there. In the red part the ball goes out more and more often, and nearly always at full charge. Once Space is released, the charge is kept for 1 s, then lost. A hit, a swing in the air, the end of the rally and the loss of the window focus empty it; a stroke already prepared keeps its power when the focus is lost. A side cannot charge while it holds the serve, which ignores the charge. The bot does not charge.
 
 ### Bot
 

@@ -1,6 +1,7 @@
-import type { Ball, Vec3 } from './ball';
+import { between, type Ball, type Vec3 } from './ball';
 import type { Stroke } from './input';
-import { aimShot, dropBall, type ShotStyle } from './shot';
+import { aimShot, dropBall, reachesTable, type ShotStyle } from './shot';
+import { TABLE } from './table';
 import { POWER, REACH, STROKES } from './tuning';
 import { type Zone, zoneCentre, ZONES } from './zones';
 
@@ -21,8 +22,8 @@ export function withinReach(player: Vec3, ball: Vec3): boolean {
 
 /**
  * The ball that a stroke sends from the contact point, in two steps: the ideal ball to the aimed zone,
- * then one deviation that nothing corrects. Up to `POWER.safe`, `power` asks for a faster ideal ball,
- * which still lands. The rest speeds up the ball after it is solved, so it flies too far.
+ * then one deviation that nothing corrects. Up to `POWER.safe`, `power` goes from the neutral ideal ball
+ * to a faster one, which still lands. The rest speeds up the ball after it is solved, so it flies too far.
  */
 export function strike(
   contact: Vec3,
@@ -31,11 +32,51 @@ export function strike(
   power: number = POWER.neutral,
 ): Ball {
   const { speed, spin } = STROKES[stroke];
-  const ideal = idealBall(contact, aim, { speed: speed * Math.min(power, POWER.safe), spin });
-  const excess = Math.max(1, power / POWER.safe);
-  const { x, y, z } = ideal.velocity;
-  return { ...ideal, velocity: { x: x * excess, y: y * excess, z: z * excess } };
+  const neutral = idealBall(contact, aim, { speed, spin });
+  if (power <= POWER.neutral) return neutral;
+  const safe = fasterBall(neutral, zoneCentre(aim), { speed: speed * POWER.safe, spin });
+  const share = (power - POWER.neutral) / (POWER.safe - POWER.neutral);
+  if (share <= 1) return blend(neutral, safe, share);
+  const excess = power / POWER.safe;
+  const { x, y, z } = safe.velocity;
+  // A ball hit downwards is not sent down faster, or a high one would land whatever the power.
+  return { ...safe, velocity: { x: x * excess, y: Math.max(y, y * excess), z: z * excess } };
 }
+
+/** How much faster than the neutral ball the safe one should be. Without it, it is aimed deeper. */
+const FASTER = 1.15;
+const DEEPER = 0.06;
+/** The deepest target, as z: the table without the room for a small error. */
+const DEEPEST = 0.05 - TABLE.length / 2;
+/** In how many parts the way to the faster ball is checked: a ball between two that clear the net can touch it. */
+const BLENDS = 8;
+
+const groundSpeed = ({ velocity: { x, z } }: Ball) => Math.hypot(x, z);
+
+/**
+ * A ball with this style, faster than `neutral`, that lands, like every ball between the two. The net
+ * leaves little room to hit a low ball harder: when the aimed target is too close for that, the ball
+ * goes deeper, on the same side of the table. Gives `neutral` when there is none.
+ */
+function fasterBall(neutral: Ball, { x, z }: { x: number; z: number }, style: ShotStyle): Ball {
+  let fastest = neutral;
+  for (let depth = z; depth >= DEEPEST; depth -= DEEPER) {
+    const ball = aimShot(neutral.position, { x, z: depth }, style);
+    if (!ball || groundSpeed(ball) <= groundSpeed(fastest)) continue;
+    const parts = Array.from({ length: BLENDS - 1 }, (_, i) => (i + 1) / BLENDS);
+    if (!parts.every((share) => reachesTable(blend(neutral, ball, share)))) continue;
+    fastest = ball;
+    if (groundSpeed(fastest) >= FASTER * groundSpeed(neutral)) break;
+  }
+  return fastest;
+}
+
+/** The ball at `share` (0 to 1) of the way from `a` to `b`, which leave from the same point. */
+const blend = (a: Ball, b: Ball, share: number): Ball => ({
+  position: a.position,
+  velocity: between(a.velocity, b.velocity, share),
+  spin: between(a.spin, b.spin, share),
+});
 
 /**
  * The ball that lands on the centre of the aimed zone (R10, R12). With no possible path to it, the ball

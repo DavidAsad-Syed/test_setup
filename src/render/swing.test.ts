@@ -58,6 +58,7 @@ describe.each(['player', 'bot'] as const)('R23: the paddle of the %s', (side) =>
           botSwinging: isSwinging(state, 'bot'),
           ball,
           zone: null,
+          charge: 0,
         });
         const place = paddle?.getWorldPosition(new Vector3());
         expect(place?.distanceTo(new Vector3().copy(ball))).toBeLessThan(0.05);

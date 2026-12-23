@@ -60,7 +60,7 @@ function solveFlight(from: Vec3, target: Spot, spin: number, time: number): Ball
   return null;
 }
 
-/** Whether the first thing the ball touches is the table: a solved flight comes down only once. */
-function reachesTable(ball: Ball): boolean {
+/** Whether the first thing the ball touches is the table. */
+export function reachesTable(ball: Ball): boolean {
   return firstTouch(ball, 2 * MAX_FLIGHT).event?.type === 'bounce';
 }

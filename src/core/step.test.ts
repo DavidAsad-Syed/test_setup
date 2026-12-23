@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { opponent, type Ball, type Side, type Vec3 } from './ball';
+import { powerOf } from './charge';
 import { STEP } from './clock';
 import { IDLE, type PlayerInput, type Stroke } from './input';
 import { createRandom } from './random';
@@ -9,13 +10,13 @@ import { createMatch, isSwinging, step, turned, type MatchState } from './step';
 import { strike } from './stroke';
 import { PLAYER_AREA, seenFrom, TABLE } from './table';
 import { mirrored } from './testing';
-import { NEXT_SERVE_DELAY, PLAYER_SPEED, REACH, RECOVERY_TIME } from './tuning';
+import { CHARGE, NEXT_SERVE_DELAY, PLAYER_SPEED, REACH, RECOVERY_TIME } from './tuning';
 import { CENTRE } from './zones';
 
 const LEFT_LONG: PlayerInput = {
+  ...IDLE,
   move: { x: -1, z: -1 },
   aim: { side: 'left', depth: 'long' },
-  stroke: null,
 };
 const DRIVE: PlayerInput = { ...IDLE, stroke: 'drive' };
 const BOTH_SIDES = ['player', 'bot'] as const;
@@ -212,6 +213,101 @@ describe('hitting', () => {
   });
 });
 
+describe('R25: the charge', () => {
+  const FILL: PlayerInput = { ...IDLE, charge: 'fill' };
+  const EMPTY: PlayerInput = { ...IDLE, charge: 'empty' };
+  const levelOf = (state: MatchState, side: Side = 'player') => state.sides[side].charge.level;
+  const HALF = CHARGE.time / 2;
+  const half = run(farBall, FILL, HALF);
+  const pause = sentBy('player', { end: { loser: 'player', reason: 'out', age: 0 } });
+
+  it('fills with the time while the side walks and aims, up to 1', () => {
+    expect(levelOf(half)).toBeCloseTo(0.5);
+    const walking = run(farBall, { ...LEFT_LONG, charge: 'fill' }, HALF).sides.player;
+    expect(walking).toEqual({
+      ...run(farBall, LEFT_LONG, HALF).sides.player,
+      charge: half.sides.player.charge,
+    });
+    expect(levelOf(run(half, FILL, CHARGE.time))).toBe(1);
+  });
+
+  it('is kept for a while after the release, can grow again meanwhile, then is lost', () => {
+    const kept = run(half, IDLE, CHARGE.kept - 2 * STEP);
+    expect(levelOf(kept)).toBe(levelOf(half));
+    const again = play(kept, FILL);
+    expect(levelOf(again)).toBeGreaterThan(levelOf(half));
+    expect(levelOf(run(again, IDLE, CHARGE.kept - 2 * STEP))).toBe(levelOf(again));
+    expect(levelOf(run(kept, IDLE, 4 * STEP))).toBe(0);
+  });
+
+  it.each(BOTH_SIDES)('is the power of the ball that the %s strikes, and of the shot', (side) => {
+    const ready = side === 'player' ? playable : mirrored(playable);
+    const { sides } = ready;
+    const charged = { ...sides[side], charge: { level: 0.4, idle: 0 } };
+    const hit = play({ ...ready, sides: { ...sides, [side]: charged } }, DRIVE, side);
+    const power = powerOf(charged.charge);
+    expect(power).toBeGreaterThan(1);
+    expect(hit.rally.shot).toEqual({ stroke: 'drive', power });
+    const contact = seenFrom(side, hit.ball.position);
+    expect(hit.ball).toEqual(turned(side, strike(contact, 'drive', CENTRE, power)));
+    expect(levelOf(hit, side)).toBe(0);
+    expect(levelOf(play(hit, FILL, side), side)).toBeCloseTo(STEP / CHARGE.time);
+  });
+
+  it('is fixed by the stroke key, whatever happens before the ball comes', () => {
+    let waiting = play(half, DRIVE);
+    for (const input of [FILL, EMPTY, IDLE]) waiting = run(waiting, input, CHARGE.kept + 0.1);
+    expect(levelOf(waiting)).toBe(levelOf(half));
+  });
+
+  it('is fixed as well by a stroke key pressed during the recovery', () => {
+    const action = { type: 'recovering', timeLeft: RECOVERY_TIME, next: null } as const;
+    const player = { ...half.sides.player, action };
+    const recovering = run({ ...half, sides: { ...half.sides, player } }, FILL, 0.1);
+    expect(levelOf(recovering)).toBeGreaterThan(levelOf(half));
+    const prepared = run(play(recovering, DRIVE), FILL, RECOVERY_TIME);
+    expect(prepared.sides.player.action.type).toBe('preparing');
+    expect(levelOf(prepared)).toBe(levelOf(recovering));
+  });
+
+  it.each([
+    ['without a stroke', half],
+    ['with a swing in the air', play(half, DRIVE)],
+  ])('is lost at the end of the rally, %s', (_, charged) => {
+    const ball = { ...ballInReach, position: { x: 0, y: 0.0201, z: -3 } };
+    const over = play({ ...charged, ball: { ...ball, velocity: { x: 0, y: -1, z: 0 } } }, IDLE);
+    expect(over.rally.end).not.toBeNull();
+    expect(levelOf(over)).toBe(0);
+  });
+
+  it('is lost with the focus of the window', () => {
+    expect(levelOf(play(half, EMPTY))).toBe(0);
+  });
+
+  it.each(BOTH_SIDES)('is ignored by the serve of the %s, and starts after it', (server) => {
+    const ended: MatchState = { ...start, rally: pause };
+    const inThePause = server === 'player' ? ended : mirrored(ended);
+    const charged = run(inThePause, FILL, NEXT_SERVE_DELAY - 2 * STEP, server);
+    expect(levelOf(charged, server)).toBeGreaterThan(0.5);
+    const held = run(charged, FILL, 0.1, server);
+    expect(held.rally.serve?.type).toBe('held');
+    expect(levelOf(held, server)).toBe(0);
+    let served = play(held, { ...DRIVE, charge: 'fill' }, server);
+    for (let i = 0; i < 2 / STEP && served.rally.serve?.type === 'held'; i++)
+      served = play(served, FILL, server);
+    expect(served.rally).toMatchObject({ hitter: server, shot: { power: 1 } });
+    expect(levelOf(served, server)).toBe(0);
+    expect(levelOf(play(served, FILL, server), server)).toBeGreaterThan(0);
+  });
+
+  it('stays with a stroke prepared in the pause to return the serve', () => {
+    const waiting = run({ ...mirrored({ ...start, rally: pause }) }, FILL, 0.5);
+    const ready = run(play(waiting, DRIVE), IDLE, NEXT_SERVE_DELAY);
+    expect(ready.rally).toMatchObject({ hitter: 'bot', serve: { type: 'held' } });
+    expect(levelOf(ready)).toBe(levelOf(waiting));
+  });
+});
+
 describe('the two sides', () => {
   const strokes: Stroke[] = ['drive', 'slice', 'topspin'];
 
@@ -380,7 +476,9 @@ describe('the life of a ball', () => {
   it('takes away the target of both sides at its end', () => {
     const { player, bot } = start.sides;
     const target = LEFT_LONG.aim;
-    const aimed = { player: { ...player, target }, bot: { ...bot, target } };
+    // One of them has a stroke ready: its swing in the air is another path of the code.
+    const action = { type: 'preparing', stroke: 'drive' } as const;
+    const aimed = { player: { ...player, target }, bot: { ...bot, target, action } };
     const rally = sentBy('player');
     const over = play({ ...start, sides: aimed, ball: ontoFloor('bot'), rally }, IDLE);
     expect(over.rally.end).not.toBeNull();
@@ -530,6 +628,7 @@ describe('from one rally to the next', () => {
       move: { x: pick(-1, 0, 1), z: pick(-1, 0, 1) },
       aim: { side: pick('left', 'centre', 'right'), depth: pick('short', 'middle', 'long') },
       stroke: pick('drive', 'slice', 'topspin', null),
+      charge: pick('fill', 'empty', null),
     });
     const total = ({ score: { points } }: MatchState) => points.player + points.bot;
     let state = start;

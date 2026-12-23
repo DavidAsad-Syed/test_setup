@@ -296,6 +296,7 @@ describe('a whole set against a simple player', () => {
     const near = rally.serve?.type === 'held' || (rally.bounced && Math.abs(gap) < 0.4);
     const x = Math.abs(gap) < 0.05 ? 0 : gap > 0 ? 1 : -1;
     return {
+      ...IDLE,
       move: { x, z: 0 },
       aim: { side: 'left', depth: 'long' },
       stroke: near ? 'drive' : null,
@@ -312,6 +313,8 @@ describe('a whole set against a simple player', () => {
       const inputs = { player: simplePlayer(state), bot: bot(state, STEP, random) };
       const next = step(state, inputs, STEP, random);
       if (state.rally.serve && state.rally.hitter === 'player' && !next.rally.serve) returned++;
+      // R25: the bot never charges.
+      expect(next.rally.shot?.power ?? 1).toBe(1);
       state = next;
     }
     expect(returned).toBeGreaterThan(0);

@@ -18,10 +18,10 @@ ESLint accepts only the imports of this table in the four folders and in `src/lo
 ## Data model
 
 - `MatchState`: the two sides, the ball, the rally, the score (which also gives the server and the winner). Plain data that can be serialised.
-- `SideState`, for the player and for the bot: position, action (ready, preparing, recovering), the zone chosen for the next stroke, the target of the ball it sent.
+- `SideState`, for the player and for the bot: position, action (ready, preparing, recovering), the charge, the zone chosen for the next stroke, the target of the ball it sent.
 - `Rally`: who sent the ball or holds it for the serve, the stroke and the power of that last shot, how far the serve is (held, struck, crossing), whether the ball bounced on the other side, whether it touched the net before that, and its end: the side that lost it, why (net, out, double bounce, missed, or let, which nobody loses) and how long ago. A ball that clips the net, crosses it and lands too far is out.
 - `Ball`: position, velocity, spin.
-- `PlayerInput`: movement direction, zone chosen if any, optional stroke. The player and the bot produce the same type (R18), each as seen by its own side.
+- `PlayerInput`: movement direction, zone chosen if any, optional stroke, what becomes of the charge (it fills, is emptied, or runs out). The player and the bot produce the same type (R18), each as seen by its own side.
 - `BallEvent`: what the ball touched during a step: table (with the side), net or floor.
 
 ## Who writes what
@@ -37,10 +37,11 @@ ESLint accepts only the imports of this table in the four folders and in `src/lo
 - **Two sides, one code**: area, reach, zones, inputs and strokes are written once, as a side sees them when it faces the net from +z. `seenFrom` in `src/core/table.ts` makes the half turn for the bot. The state itself is in the coordinates of the table.
 - **Bot**: `createBot(level)` keeps its plan for the ball that comes. Once its reaction time has passed, it follows the flight with the physics of `core`, then chooses one place, one stroke and one zone.
 - **Memory of the aim**: `core` keeps the chosen zone, because only `core` knows when the stroke is played. The keyboard only reports a zone when the arrows choose one; the loop tells it when the player holds the serve, so that the arrows then aim without Shift.
-- **Mistakes of the bot**: with the neutral power, the only one used today, a stroke that touches the ball always lands, so the aiming error of a level moves the place where the bot expects the ball: too far, and it swings in the air.
+- **Mistakes of the bot**: with the neutral power, the only one it uses, a stroke that touches the ball always lands, so the aiming error of a level moves the place where the bot expects the ball: too far, and it swings in the air.
 - **Serve**: the server always serves from the same place, where every stroke has a valid path to every zone. The path is searched by simulating the flight and its two bounces. `core` itself draws the bot's serve with the seeded generator, and ignores the input of the bot until then.
 - **Aiming**: `strike` works in two steps. First it solves the ideal ball: the launch velocity that lands on the target with the chosen spin, on a higher and slower path when it must clear the net. Then it applies one deviation, which is not solved again, so a shot can miss and R6 gives the point. The received spin will add its error there (R13).
-- **Power**: a multiple of the speed of the stroke, 1 being neutral. Up to `POWER.safe` it asks the first step for a faster ball, which still lands. The excess is the deviation of the second step: it multiplies the solved velocity, and the ball flies too far. No random draw: how often it goes out comes from the contact point, the stroke and the zone. A serve has no power.
+- **Power**: a multiple of the speed of the stroke, 1 being neutral. For more, the first step also solves a faster ball that still lands, and up to `POWER.safe` the velocity goes in a straight line from the neutral ball to that one: so more power is a faster ball for each shot, also when the net leaves little room. The excess is the deviation of the second step: it multiplies the solved velocity, but never sends the ball down faster, and it flies too far. No random draw: how often it goes out comes from the contact point, the stroke and the zone. A serve has no power.
+- **Charge**: `core` counts it, in game time (R24), and turns it into a power (`src/core/charge.ts`). It stops changing once a stroke is chosen, so the state holds no second value for the power of a prepared stroke. The keyboard only says whether Space is held, and asks once to empty the charge when the focus is lost.
 - **Flight**: gravity, air drag and Magnus force. Tuning values live in `src/core/tuning.ts`; the levels and habits of the bot (R17) in `src/bot/tuning.ts`.
 - **Randomness** is passed in as a seeded generator. `Math.random` and clocks are forbidden in `core` and `bot`, so every test can be replayed.
 
@@ -53,10 +54,10 @@ ESLint accepts only the imports of this table in the four folders and in `src/lo
 
 ## Tests
 
-| Level      | Tool                 | Covers                                                                            |
-| ---------- | -------------------- | --------------------------------------------------------------------------------- |
-| Unit       | Vitest               | `core`, `bot`, `input`, the loop: R1 to R20, R24; camera, marks, text: R21 to R23 |
-| End to end | Playwright, Chromium | the page starts, a match starts, keys work, the score follows, no console error   |
+| Level      | Tool                 | Covers                                                                                             |
+| ---------- | -------------------- | -------------------------------------------------------------------------------------------------- |
+| Unit       | Vitest               | `core`, `bot`, `input`, the loop: R1 to R20, R24, R25; camera, marks, gauge, text: R21 to R23, R25 |
+| End to end | Playwright, Chromium | the page starts, a match starts, keys work, the score follows, no console error                    |
 
 ## Rejected options
 

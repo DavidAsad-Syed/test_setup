@@ -15,6 +15,7 @@ const view: View = {
   bot: { x: -0.5, y: 0, z: -2 },
   botSwinging: false,
   zone: null,
+  charge: 0,
 };
 
 function show(change: Partial<View>) {
@@ -183,6 +184,7 @@ describe('the view of a match', () => {
       botSwinging: false,
       ball: match.ball.position,
       zone,
+      charge: 0,
     });
   });
 

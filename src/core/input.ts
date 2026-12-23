@@ -12,6 +12,8 @@ export interface PlayerInput {
   /** The zone chosen for the next stroke (R10), or null to keep the one chosen before. */
   aim: Zone | null;
   stroke: Stroke | null;
+  /** What becomes of the charge: it fills, or it is emptied. Null leaves it to run out. */
+  charge: 'fill' | 'empty' | null;
 }
 
 export type Inputs = Readonly<Record<Side, PlayerInput>>;
@@ -21,4 +23,5 @@ export const IDLE: PlayerInput = {
   move: { x: 0, z: 0 },
   aim: null,
   stroke: null,
+  charge: null,
 };

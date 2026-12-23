@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { BALL_RADIUS, firstTouch, type Ball, type Vec3 } from './ball';
 import type { Stroke } from './input';
+import { powerOf } from './charge';
 import { aimShot } from './shot';
 import { strike, withinReach } from './stroke';
 import { PLAYER_AREA, START_POSITION, TABLE } from './table';
-import { POWER, REACH, STROKES } from './tuning';
+import { CHARGE, POWER, REACH, STROKES } from './tuning';
 import { ZONE_SIZE, zoneCentre, ZONES } from './zones';
 
 const AIMS = ZONES.map((zone) => [`${zone.side} ${zone.depth}`, zone] as const);
@@ -61,9 +62,9 @@ describe('R12: the stroke gives the spin', () => {
 });
 
 describe.each(STROKE_NAMES)('the power of a %s', (stroke) => {
-  /** What the balls sent to every zone from every contact do with this power. */
-  const shots = (power: number) =>
-    CONTACTS.flatMap((contact) =>
+  /** What the balls sent to every zone from these contacts do with this power. */
+  const shots = (power: number, contacts = CONTACTS) =>
+    contacts.flatMap((contact) =>
       ZONES.map((aim) => {
         const { velocity, ...ball } = strike(contact, stroke, aim, power);
         const { event } = firstTouch({ ...ball, velocity }, 4);
@@ -73,8 +74,8 @@ describe.each(STROKE_NAMES)('the power of a %s', (stroke) => {
         };
       }),
     );
-  const shareOut = (power: number) => {
-    const all = shots(power);
+  const shareOut = (power: number, contacts = CONTACTS) => {
+    const all = shots(power, contacts);
     return all.filter(({ lands }) => !lands).length / all.length;
   };
 
@@ -89,19 +90,33 @@ describe.each(STROKE_NAMES)('the power of a %s', (stroke) => {
     }
   });
 
-  it('gives a faster ball that still lands, up to the safe limit', () => {
-    const mean = (power: number) =>
-      shots(power).reduce((sum, { speed }) => sum + speed, 0) / (CONTACTS.length * ZONES.length);
-    expect(shareOut(POWER.safe)).toBe(0);
-    expect(mean(POWER.safe)).toBeGreaterThan(1.05 * mean(POWER.neutral));
+  /** The power of a charge, from empty (0) to full (1). */
+  const at = (level: number) => powerOf({ level, idle: 0 });
+
+  it('R25: gives a faster ball at each step of the charge, for every shot, and it lands', () => {
+    const steps = [0, 0.25, 0.5, 0.75, 1].map((share) => shots(at(share * CHARGE.safe)));
+    for (const i of shots(1).keys()) {
+      const speeds = steps.map((step) => step[i]?.speed ?? 0);
+      expect(speeds).toEqual([...new Set(speeds)].toSorted((a, b) => a - b));
+      expect(speeds.at(-1)).toBeGreaterThan(1.03 * (speeds[0] ?? 0));
+    }
+    expect(steps.flat().every(({ lands }) => lands)).toBe(true);
   });
 
-  it('sends the ball out more and more often above the safe limit', () => {
-    const shares = [1.1, 1.25, 1.5, 1.75].map((excess) => shareOut(POWER.safe * excess));
-    expect(shares).toEqual(shares.toSorted((a, b) => a - b));
-    expect(new Set(shares).size).toBe(shares.length);
-    expect(shares[0]).toBeGreaterThan(0);
-    expect(shares.at(-1)).toBeGreaterThan(0.8);
+  it('R25: clears the net at every charge between two balls that clear it', () => {
+    const beside = [{ x: -1.2, y: 0.83, z: 0.57 }];
+    for (const share of [0.25, 0.5, 0.75, 1]) {
+      expect(shareOut(at(share * CHARGE.safe), beside)).toBe(0);
+    }
+  });
+
+  it('R25: sends the ball out more and more often in the red part, nearly always when full', () => {
+    const red = [0, 0.1, 0.25, 0.4, 1].map((part) => CHARGE.safe + part * (1 - CHARGE.safe));
+    const shares = red.map((level) => shareOut(at(level)));
+    expect(shares).toEqual([...new Set(shares)].toSorted((a, b) => a - b));
+    expect(shares.at(-1)).toBeGreaterThan(0.9);
+    const high = CONTACTS.filter(({ y }) => y === REACH.highest);
+    expect(shareOut(at(1), high)).toBeGreaterThan(0.9);
   });
 });
 
