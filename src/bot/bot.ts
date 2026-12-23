@@ -12,7 +12,6 @@ import {
   COMFORTABLE_SIDE,
   LONGEST_LOOK,
   PREPARE_AHEAD,
-  PREPARE_RUNNING,
   type Level,
 } from './tuning';
 
@@ -55,14 +54,12 @@ export function createBot(
     stride += level.speed;
     const walks = stride >= 1;
     if (walks) stride -= 1;
-    const way = towards(feet, plan?.spot ?? START_POSITION, dt);
-    const move = walks ? way : IDLE.move;
+    const move = walks ? towards(feet, plan?.spot ?? START_POSITION, dt) : IDLE.move;
     if (!plan || elapsed === null) return { ...IDLE, move };
     const now = elapsed;
-    const arrived = way.x === 0 && way.z === 0;
-    const ahead = arrived ? PREPARE_AHEAD : PREPARE_RUNNING;
     const soon = plan.path.some(
-      ({ time, position }) => time >= now && time <= now + ahead && withinReach(feet, position),
+      ({ time, position }) =>
+        time >= now && time <= now + PREPARE_AHEAD && withinReach(feet, position),
     );
     return { move, aim: plan.aim, stroke: soon ? plan.stroke : null };
   };

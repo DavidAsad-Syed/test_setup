@@ -9,8 +9,8 @@ export type Stroke = 'drive' | 'slice' | 'topspin';
  */
 export interface PlayerInput {
   move: { x: -1 | 0 | 1; z: -1 | 0 | 1 };
-  /** The zone held at this instant: at contact, it is the target of the stroke (R10). */
-  aim: Zone;
+  /** The zone chosen for the next stroke (R10), or null to keep the one chosen before. */
+  aim: Zone | null;
   stroke: Stroke | null;
 }
 
@@ -19,6 +19,6 @@ export type Inputs = Readonly<Record<Side, PlayerInput>>;
 /** Asks for nothing. */
 export const IDLE: PlayerInput = {
   move: { x: 0, z: 0 },
-  aim: { side: 'centre', depth: 'middle' },
+  aim: null,
   stroke: null,
 };

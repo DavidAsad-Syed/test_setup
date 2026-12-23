@@ -114,6 +114,22 @@ it('draws a first frame without moving anything', () => {
   expect(tick(123_456)).toEqual(tick(123_456));
 });
 
+it('R15: the arrows aim without Shift during the serve of the player, then move them', () => {
+  const target = new EventTarget();
+  const press = (code: string) =>
+    target.dispatchEvent(Object.assign(new Event('keydown'), { code }));
+  const tick = createLoop(createKeyboard(target), stillBot, createRandom(3));
+  tick(0);
+  press('ArrowLeft');
+  const aiming = tick(50).sides.player;
+  expect(aiming).toMatchObject({ position: { x: 0 }, aim: { side: 'left', depth: 'middle' } });
+  press('KeyD');
+  const served = tick(100).sides.player;
+  expect(served.target).toEqual(aiming.aim);
+  expect(served.position.x).toBeLessThan(0);
+  expect(served.aim).toBeNull();
+});
+
 it('R18: gives each side its own input, and the bot the state it plays in', () => {
   // The arrows move the player only once the serve is struck.
   const serve: PlayerInput = { ...IDLE, stroke: 'drive' };

@@ -16,6 +16,9 @@ export const ZONE_SIZE = {
   length: TABLE.length / 2 / DEPTHS.length,
 } as const;
 
+/** The zone of a stroke when none was chosen (R10). */
+export const CENTRE: Zone = { side: 'centre', depth: 'middle' };
+
 export const ZONES = SIDES.flatMap((side) => DEPTHS.map((depth): Zone => ({ side, depth })));
 
 export function zoneCentre({ side, depth }: Zone): { x: number; z: number } {

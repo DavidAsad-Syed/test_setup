@@ -53,9 +53,6 @@ export const PLAYER_SPEED = 2.6;
  */
 export const REACH = { side: 0.5, front: 0.88, back: 0.25, lowest: 0.79, highest: 1.9 } as const;
 
-/** How long a prepared stroke waits for the ball (R9). */
-export const PREPARATION_TIME = 1.2;
-
 /** A stroke key pressed longer ago than this, while the page was frozen or hidden, is dropped. */
 export const MAX_PRESS_AGE = 0.3;
 

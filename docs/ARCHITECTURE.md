@@ -18,10 +18,10 @@ ESLint accepts only the imports of this table in the four folders and in `src/lo
 ## Data model
 
 - `MatchState`: the two sides, the ball, the rally, the score (which also gives the server and the winner). Plain data that can be serialised.
-- `SideState`, for the player and for the bot: position, action (ready, preparing, recovering), target zone.
+- `SideState`, for the player and for the bot: position, action (ready, preparing, recovering), the zone chosen for the next stroke, the target of the ball it sent.
 - `Rally`: who sent the ball or holds it for the serve, the stroke and the power of that last shot, how far the serve is (held, struck, crossing), whether the ball bounced on the other side, whether it touched the net before that, and its end: the side that lost it, why (net, out, double bounce, missed, or let, which nobody loses) and how long ago. A ball that clips the net, crosses it and lands too far is out.
 - `Ball`: position, velocity, spin.
-- `PlayerInput`: movement direction, aim, optional stroke. The player and the bot produce the same type (R18), each as seen by its own side.
+- `PlayerInput`: movement direction, zone chosen if any, optional stroke. The player and the bot produce the same type (R18), each as seen by its own side.
 - `BallEvent`: what the ball touched during a step: table (with the side), net or floor.
 
 ## Who writes what
@@ -36,9 +36,10 @@ ESLint accepts only the imports of this table in the four folders and in `src/lo
 - **Units**: metres, seconds, kilograms. Table 2.74 x 1.525 m, height 0.76 m, net 0.1525 m, ball radius 0.02 m.
 - **Two sides, one code**: area, reach, zones, inputs and strokes are written once, as a side sees them when it faces the net from +z. `seenFrom` in `src/core/table.ts` makes the half turn for the bot. The state itself is in the coordinates of the table.
 - **Bot**: `createBot(level)` keeps its plan for the ball that comes. Once its reaction time has passed, it follows the flight with the physics of `core`, then chooses one place, one stroke and one zone.
+- **Memory of the aim**: `core` keeps the chosen zone, because only `core` knows when the stroke is played. The keyboard only reports a zone when the arrows choose one; the loop tells it when the player holds the serve, so that the arrows then aim without Shift.
 - **Mistakes of the bot**: with the neutral power, the only one used today, a stroke that touches the ball always lands, so the aiming error of a level moves the place where the bot expects the ball: too far, and it swings in the air.
 - **Serve**: the server always serves from the same place, where every stroke has a valid path to every zone. The path is searched by simulating the flight and its two bounces. `core` itself draws the bot's serve with the seeded generator, and ignores the input of the bot until then.
-- **Aiming**: `strike` works in two steps. First it solves the ideal ball: the launch velocity that lands on the target with the chosen spin, on a higher and slower path when it must clear the net. Then it applies one deviation, which is not solved again, so a shot can miss and R6 gives the point. Timing and received spin will add their error there (R11, R13).
+- **Aiming**: `strike` works in two steps. First it solves the ideal ball: the launch velocity that lands on the target with the chosen spin, on a higher and slower path when it must clear the net. Then it applies one deviation, which is not solved again, so a shot can miss and R6 gives the point. The received spin will add its error there (R13).
 - **Power**: a multiple of the speed of the stroke, 1 being neutral. Up to `POWER.safe` it asks the first step for a faster ball, which still lands. The excess is the deviation of the second step: it multiplies the solved velocity, and the ball flies too far. No random draw: how often it goes out comes from the contact point, the stroke and the zone. A serve has no power.
 - **Flight**: gravity, air drag and Magnus force. Tuning values live in `src/core/tuning.ts`; the levels and habits of the bot (R17) in `src/bot/tuning.ts`.
 - **Randomness** is passed in as a seeded generator. `Math.random` and clocks are forbidden in `core` and `bot`, so every test can be replayed.
