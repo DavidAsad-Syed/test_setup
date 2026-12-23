@@ -36,13 +36,13 @@ export function createMatch(score = newSet()): MatchState {
   return startRally({ player: start('player'), bot: start('bot') }, score);
 }
 
-/** Gives the ball to the server. A stroke prepared before does not count, or it would serve at once. */
+/**
+ * Gives the ball to the server, whose stroke prepared before does not count, or it would serve at once
+ * (R15). The other side keeps its own, to return the serve (R9).
+ */
 function startRally(before: MatchState['sides'], score: Score): MatchState {
   const server = serverOf(score);
-  const sides = {
-    player: { ...before.player, action: READY },
-    bot: { ...before.bot, action: READY },
-  };
+  const sides = { ...before, [server]: { ...before[server], action: READY } };
   const ball = turned(server, ballInHand(seenFrom(server, sides[server].position)));
   return { sides, ball, rally: shotBy(server, null, { type: 'held', time: 0 }), score };
 }

@@ -463,6 +463,39 @@ describe('from one rally to the next', () => {
     expect(next.rally).toMatchObject({ hitter: server, serve: { type: 'held' } });
   });
 
+  it.each(BOTH_SIDES)('R9: the %s, who receives, keeps a stroke prepared in the pause', (side) => {
+    const ended = side === 'bot' ? lost : mirrored(lost);
+    const prepared = play(ended, { ...LEFT_LONG, stroke: 'slice' }, side);
+    const next = runUntil(prepared, IDLE, ({ rally }) => rally.serve?.type === 'held');
+    expect(next.rally.hitter).toBe(opponent(side));
+    expect(next.sides[side]).toMatchObject({
+      action: { type: 'preparing', stroke: 'slice' },
+      aim: LEFT_LONG.aim,
+      target: null,
+    });
+  });
+
+  it('R9: a stroke asked for after a swing in the air returns the next serve of the bot', () => {
+    // The player is ready, but the ball falls behind them. The bot serves next.
+    const passed: MatchState = {
+      ...playable,
+      ball: { ...ballInReach, position: { x: -1, y: 0.1, z: 2.5 } },
+      score: { points: { player: 0, bot: 0 }, firstServer: 'bot' },
+    };
+    const missed = runUntil(play(passed, DRIVE), IDLE, ({ rally }) => rally.end !== null);
+    expect(missed.sides.player.action.type).toBe('recovering');
+
+    let state = play(missed, { ...IDLE, stroke: 'slice' });
+    const { points } = state.score;
+    for (let i = 0; i < 6 / STEP && state.rally.hitter === 'bot'; i++) {
+      const gap = state.ball.position.x - state.sides.player.position.x;
+      const follows = state.rally.serve?.type === 'crossing' && Math.abs(gap) > 0.05;
+      state = play(state, { ...IDLE, move: { x: !follows ? 0 : gap > 0 ? 1 : -1, z: 0 } });
+    }
+    expect(state.rally).toMatchObject({ hitter: 'player', shot: { stroke: 'slice' }, serve: null });
+    expect(state.score.points).toEqual(points);
+  });
+
   it('R10: an aim chosen during the pause is the one of the next serve', () => {
     const next = run(play(lost, LEFT_LONG), IDLE, NEXT_SERVE_DELAY + 0.5);
     expect(next.rally.serve?.type).toBe('held');

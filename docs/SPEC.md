@@ -48,13 +48,13 @@ Letters are read by physical position, so they work the same on AZERTY, QWERTZ a
 
 ### Shots
 
-- **R9** A stroke key prepares the stroke, and the side keeps walking. The ball is hit as soon as it can be. The stroke stays ready until the ball can no longer be hit, that is until the rally ends: only then is it a swing in the air, followed by a short recovery time. A stroke key pressed during that time is played as soon as it ends.
+- **R9** A stroke key prepares the stroke, and the side keeps walking. The ball is hit as soon as it can be. The stroke stays ready until the ball can no longer be hit, that is until the rally ends: only then is it a swing in the air, followed by a short recovery time. A stroke key pressed during that time prepares its stroke as soon as it ends. A stroke prepared between two points stays ready for the serve that comes; the one of the server is dropped (R15).
 - **R10** Aim: Shift + arrows choose the target. Left/right choose the side, up/down choose long or short. That gives 9 target zones on the opponent's side. The last zone chosen stays, also when the keys are released, until the stroke is played, a swing in the air included. The next stroke then goes to the centre unless a zone is chosen again. A zone can be chosen at any time, before or after the stroke key.
 - **R11** The timing, that is when the stroke key is pressed before the hit, does not change where the ball lands.
 - **R12** Topspin dips faster in the air and speeds up after the bounce. Slice floats and slows down after the bounce. A drive has almost no spin.
 - **R13** The spin received changes the reply: against topspin the ball tends to go long, against slice it tends to go into the net. Answering with the suited stroke cancels the effect (slice or drive against topspin, topspin against slice).
 - **R14** A smash is the fastest stroke. It works only on a ball above net height by a set margin; on a lower ball it goes into the net.
-- **R15** On a serve, D, S and F choose the spin and the arrows choose the target, with or without Shift. Smash is not available. The server goes back to the middle by itself and stays there until the serve; the bot serves after a short pause.
+- **R15** On a serve, D, S and F choose the spin and the arrows choose the target, with or without Shift. Smash is not available. The server goes back to the middle by itself and stays there until the serve. A stroke that the server prepared before it holds the ball is dropped, or it would serve at once: the stroke key must be pressed again. The bot serves after a short pause.
 
 ### Bot
 
