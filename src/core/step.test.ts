@@ -3,9 +3,10 @@ import { opponent, type Ball, type Side, type Vec3 } from './ball';
 import { STEP } from './clock';
 import { IDLE, type PlayerInput, type Stroke } from './input';
 import { createRandom } from './random';
-import type { Rally } from './rally';
+import type { Rally, Shot } from './rally';
 import { addPoint, winnerOf, type Score } from './score';
-import { createMatch, isSwinging, step, type MatchState } from './step';
+import { createMatch, isSwinging, step, turned, type MatchState } from './step';
+import { strike } from './stroke';
 import { PLAYER_AREA, seenFrom, TABLE } from './table';
 import { mirrored } from './testing';
 import { NEXT_SERVE_DELAY, PLAYER_SPEED, REACH, RECOVERY_TIME } from './tuning';
@@ -18,9 +19,11 @@ const LEFT_LONG: PlayerInput = {
 };
 const DRIVE: PlayerInput = { ...IDLE, stroke: 'drive' };
 const BOTH_SIDES = ['player', 'bot'] as const;
+const NEUTRAL_DRIVE: Shot = { stroke: 'drive', power: 1 };
 
 const sentBy = (hitter: Side, change: Partial<Rally> = {}): Rally => ({
   hitter,
+  shot: null,
   serve: null,
   bounced: false,
   netTouched: false,
@@ -161,7 +164,7 @@ describe('hitting', () => {
     expect(isSwinging(hit, 'bot')).toBe(false);
 
     const landed = runUntil(hit, IDLE, ({ rally }) => rally.bounced);
-    expect(landed.rally).toEqual(sentBy('player', { bounced: true }));
+    expect(landed.rally).toEqual(sentBy('player', { shot: NEUTRAL_DRIVE, bounced: true }));
     expect(isSwinging(landed, 'player')).toBe(false);
     const { ball } = landed;
     expect(ball.position.x).toBeLessThan(-TABLE.width / 6);
@@ -192,7 +195,20 @@ describe('hitting', () => {
     const after = play(volley, DRIVE);
     expect(after.rally).toEqual(volley.rally);
     expect(after.ball.velocity.z).toBe(0);
-    expect(play(playable, DRIVE).rally).toEqual(sentBy('player'));
+    expect(play(playable, DRIVE).rally).toEqual(sentBy('player', { shot: NEUTRAL_DRIVE }));
+  });
+
+  it.each(BOTH_SIDES)('is remembered with its power, until the other side hits (%s)', (side) => {
+    const other = opponent(side);
+    const state = side === 'player' ? playable : mirrored(playable);
+    const hit = play(state, { ...IDLE, stroke: 'topspin' }, side);
+    expect(hit.rally).toMatchObject({ hitter: side, shot: { stroke: 'topspin', power: 1 } });
+
+    const landed = runUntil(hit, IDLE, ({ rally }) => rally.bounced);
+    expect(landed.rally.shot).toEqual(hit.rally.shot);
+    const back = { ...(side === 'player' ? mirrored(playable) : playable), rally: landed.rally };
+    const returned = play(back, { ...IDLE, stroke: 'slice' }, other);
+    expect(returned.rally).toMatchObject({ hitter: other, shot: { stroke: 'slice', power: 1 } });
   });
 });
 
@@ -311,6 +327,16 @@ describe('the life of a ball', () => {
       expect(over.rally.end).toMatchObject({ loser: hitter, reason: 'net' });
     });
 
+    it('R6: hit much too hard, goes out and loses the rally', () => {
+      const shot: Shot = { stroke: 'drive', power: 2 };
+      const contact = { x: 0, y: 1, z: 1.6 };
+      const ball = turned(hitter, strike(contact, shot.stroke, CENTRE, shot.power));
+      const flying: MatchState = { ...start, ball, rally: sentBy(hitter, { shot }) };
+      const over = runUntil(flying, IDLE, ({ rally }) => rally.end !== null);
+      expect(over.rally).toMatchObject({ shot, end: { loser: hitter, reason: 'out' } });
+      expect(over.score).toEqual(addPoint(start.score, receiver));
+    });
+
     it('does not count a net touched after the bounce', () => {
       const rally = sentBy(hitter, bounced);
       expect(after(ontoNet(receiver, 0.85), rally).rally).toEqual(rally);
@@ -319,7 +345,9 @@ describe('the life of a ball', () => {
 
   it('forgets the net at the next hit', () => {
     const rally = sentBy('bot', { bounced: true, netTouched: true });
-    expect(play({ ...playable, rally }, DRIVE).rally).toEqual(sentBy('player'));
+    expect(play({ ...playable, rally }, DRIVE).rally).toEqual(
+      sentBy('player', { shot: NEUTRAL_DRIVE }),
+    );
   });
 
   it('keeps its first end, whatever the ball touches afterwards', () => {

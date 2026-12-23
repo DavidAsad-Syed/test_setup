@@ -1,13 +1,13 @@
 import { opponent, stepBall, type Ball, type Side } from './ball';
 import { IDLE, type Inputs } from './input';
-import { afterEvent, shotBy, type Rally, type Serve } from './rally';
+import { afterEvent, shotBy, type Rally, type Serve, type Shot } from './rally';
 import type { Random } from './random';
 import { addPoint, newSet, serverOf, winnerOf, type Score } from './score';
 import { ballInHand, drawBotServe, strikeServe } from './serve';
 import { endRally, moveSide, READY, walkToStart, type SideState } from './side';
 import { strike, withinReach } from './stroke';
 import { seenFrom, START_POSITION } from './table';
-import { BOT_SERVE, NEXT_SERVE_DELAY } from './tuning';
+import { BOT_SERVE, NEXT_SERVE_DELAY, POWER } from './tuning';
 import { CENTRE } from './zones';
 
 export type MatchState = Readonly<{
@@ -37,14 +37,14 @@ export function createMatch(score = newSet()): MatchState {
 }
 
 /** Gives the ball to the server. A stroke prepared before does not count, or it would serve at once. */
-function startRally({ player, bot }: MatchState['sides'], score: Score): MatchState {
+function startRally(before: MatchState['sides'], score: Score): MatchState {
   const server = serverOf(score);
   const sides = {
-    player: { ...player, action: READY, target: null },
-    bot: { ...bot, action: READY, target: null },
+    player: { ...before.player, action: READY },
+    bot: { ...before.bot, action: READY },
   };
   const ball = turned(server, ballInHand(seenFrom(server, sides[server].position)));
-  return { sides, ball, rally: shotBy(server, { type: 'held', time: 0 }), score };
+  return { sides, ball, rally: shotBy(server, null, { type: 'held', time: 0 }), score };
 }
 
 /** The state after `dt` seconds. */
@@ -93,12 +93,13 @@ function holdServe(
       [receiver]: moveSide(receiver, state.sides[receiver], inputs[receiver], dt),
     },
     ball: turned(side, held),
-    rally: shotBy(side, { type: 'held', time }),
+    rally: shotBy(side, null, { type: 'held', time }),
   };
   const inPlace = position.x === START_POSITION.x && position.z === START_POSITION.z;
   if (action.type !== 'preparing' || !inPlace) return waiting;
-  const sent = strikeServe(held.position, action.stroke, aim);
-  return send(playAim(waiting, side), side, sent, { type: 'struck' });
+  const shot = { stroke: action.stroke, power: POWER.neutral };
+  const sent = strikeServe(held.position, shot.stroke, aim);
+  return send(waiting, side, sent, shot, { type: 'struck' });
 }
 
 /** Moves the ball, and gives the point when the rally ends. */
@@ -135,32 +136,30 @@ function hitWhenPossible(state: MatchState): MatchState {
     withinReach(seenFrom(side, position), contact);
   if (!canHit) return state;
 
-  return send(playAim(state, side), side, strike(contact, action.stroke, aim));
-}
-
-/** The aim of `side` is used (R10): it becomes the target of the ball. */
-function playAim(state: MatchState, side: Side): MatchState {
-  const { [side]: hitter } = state.sides;
-  const played = { ...hitter, aim: null, target: hitter.aim };
-  return { ...state, sides: { ...state.sides, [side]: played } };
+  const shot = { stroke: action.stroke, power: POWER.neutral };
+  return send(state, side, strike(contact, shot.stroke, aim, shot.power), shot);
 }
 
 /** `side` sends the ball: `sent` is as that side sees it. */
-function send(state: MatchState, side: Side, sent: Ball, serve: Serve | null = null): MatchState {
+function send(
+  state: MatchState,
+  side: Side,
+  sent: Ball,
+  shot: Shot,
+  serve: Serve | null = null,
+): MatchState {
   const { sides } = state;
   const receiver = opponent(side);
-  const other = sides[receiver];
-  // The ball no longer goes to the target of the other side, which can already aim its next stroke.
-  const otherTarget = other.action.type === 'preparing' ? other.target : null;
   return {
     ...state,
     sides: {
       ...sides,
-      [side]: { ...sides[side], action: READY },
-      [receiver]: { ...other, target: otherTarget },
+      // The aim is used (R10): it becomes the target of the ball, which leaves the one of the other side.
+      [side]: { ...sides[side], action: READY, aim: null, target: sides[side].aim },
+      [receiver]: { ...sides[receiver], target: null },
     },
     ball: turned(side, sent),
-    rally: shotBy(side, serve),
+    rally: shotBy(side, shot, serve),
   };
 }
 

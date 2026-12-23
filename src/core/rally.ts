@@ -1,4 +1,5 @@
 import { opponent, type Ball, type BallEvent, type Side } from './ball';
+import type { Stroke } from './input';
 import { seenFrom } from './table';
 
 /** Why a rally ended, and who lost it (R6). Nobody loses a let: it is replayed (R5). */
@@ -16,9 +17,14 @@ type Fault = 'net' | 'out' | 'double bounce' | 'missed';
  */
 export type Serve = Readonly<{ type: 'held'; time: number } | { type: 'struck' | 'crossing' }>;
 
+/** How a ball was hit: `power` is on the scale of `POWER`. */
+export type Shot = Readonly<{ stroke: Stroke; power: number }>;
+
 export type Rally = Readonly<{
   /** The side that sent the ball, or that is about to serve it. */
   hitter: Side;
+  /** The last shot, the one of `hitter`. Null while the serve is held: nobody has hit the ball. */
+  shot: Shot | null;
   /** Null once the serve has been returned. */
   serve: Serve | null;
   /** Whether that shot has bounced on the other side, which can then hit it. */
@@ -29,9 +35,14 @@ export type Rally = Readonly<{
   end: RallyEnd | null;
 }>;
 
-/** What is known of a shot when it leaves `hitter`. */
-export const shotBy = (hitter: Side, serve: Serve | null = null): Rally => ({
+/** What is known when the ball leaves `hitter`, or waits in its hand. */
+export const shotBy = (
+  hitter: Side,
+  shot: Shot | null = null,
+  serve: Serve | null = null,
+): Rally => ({
   hitter,
+  shot,
   serve,
   bounced: false,
   netTouched: false,

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { BALL_RADIUS, firstTouch, type Ball, type Vec3 } from './ball';
 import type { Stroke } from './input';
+import { aimShot } from './shot';
 import { strike, withinReach } from './stroke';
 import { PLAYER_AREA, START_POSITION, TABLE } from './table';
-import { REACH } from './tuning';
+import { POWER, REACH, STROKES } from './tuning';
 import { ZONE_SIZE, zoneCentre, ZONES } from './zones';
 
 const AIMS = ZONES.map((zone) => [`${zone.side} ${zone.depth}`, zone] as const);
@@ -56,6 +57,51 @@ describe('R12: the stroke gives the spin', () => {
       expect(gain(contact, 'topspin')).toBeGreaterThan(0);
       expect(gain(contact, 'slice')).toBeLessThan(-0.5);
     }
+  });
+});
+
+describe.each(STROKE_NAMES)('the power of a %s', (stroke) => {
+  /** What the balls sent to every zone from every contact do with this power. */
+  const shots = (power: number) =>
+    CONTACTS.flatMap((contact) =>
+      ZONES.map((aim) => {
+        const { velocity, ...ball } = strike(contact, stroke, aim, power);
+        const { event } = firstTouch({ ...ball, velocity }, 4);
+        return {
+          speed: Math.hypot(velocity.x, velocity.z),
+          lands: event?.type === 'bounce' && event.side === 'bot',
+        };
+      }),
+    );
+  const shareOut = (power: number) => {
+    const all = shots(power);
+    return all.filter(({ lands }) => !lands).length / all.length;
+  };
+
+  it('changes nothing when it is neutral: the ball is the solved one', () => {
+    for (const contact of CONTACTS) {
+      for (const aim of ZONES) {
+        const solved = aimShot(contact, zoneCentre(aim), STROKES[stroke]);
+        expect(solved).not.toBeNull();
+        expect(strike(contact, stroke, aim)).toEqual(solved);
+        expect(strike(contact, stroke, aim, POWER.neutral)).toEqual(solved);
+      }
+    }
+  });
+
+  it('gives a faster ball that still lands, up to the safe limit', () => {
+    const mean = (power: number) =>
+      shots(power).reduce((sum, { speed }) => sum + speed, 0) / (CONTACTS.length * ZONES.length);
+    expect(shareOut(POWER.safe)).toBe(0);
+    expect(mean(POWER.safe)).toBeGreaterThan(1.05 * mean(POWER.neutral));
+  });
+
+  it('sends the ball out more and more often above the safe limit', () => {
+    const shares = [1.1, 1.25, 1.5, 1.75].map((excess) => shareOut(POWER.safe * excess));
+    expect(shares).toEqual(shares.toSorted((a, b) => a - b));
+    expect(new Set(shares).size).toBe(shares.length);
+    expect(shares[0]).toBeGreaterThan(0);
+    expect(shares.at(-1)).toBeGreaterThan(0.8);
   });
 });
 

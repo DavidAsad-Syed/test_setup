@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 
 /** The errors the page reports, filled in as they come. */
 function collectErrors(page: Page): string[] {
@@ -8,6 +8,13 @@ function collectErrors(page: Page): string[] {
     if (message.type() === 'error') errors.push(message.text());
   });
   return errors;
+}
+
+/** The whole box is in the window, with nothing over it. */
+async function expectReadable(box: Locator) {
+  await expect(box).toBeInViewport({ ratio: 1 });
+  // A trial does all the checks of a click, without the click.
+  await box.click({ trial: true, timeout: 1000 });
 }
 
 test('the page starts and draws the table without any error', async ({ page }) => {
@@ -81,9 +88,12 @@ test('R22: the score, the server and the level follow the match', async ({ page 
   await expect(score).toHaveText('You 0 - 0 Bot\nYour serve · Level: Normal', {
     useInnerText: true,
   });
+  await expectReadable(score);
   // Both are in the accessibility tree before their text comes, or it may not be announced.
   await expect(page.getByRole('status')).toHaveCount(2);
   await expect(message).toBeEmpty();
+  // Without any text there must be no empty box over the picture.
+  await expect(message).toBeHidden();
   // Nothing happens before the serve: a text written again would be read again.
   const writes = await page.evaluate(async () => {
     let count = 0;
@@ -99,6 +109,7 @@ test('R22: the score, the server and the level follow the match', async ({ page 
   // The player serves, then stands still: whoever misses, a point is given.
   await page.keyboard.press('KeyD');
   await expect(message).toContainText('point');
+  await expectReadable(message);
   await expect(score).not.toContainText('0 - 0');
   expect(errors).toEqual([]);
 });
