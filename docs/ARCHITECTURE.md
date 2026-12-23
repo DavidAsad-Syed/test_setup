@@ -13,7 +13,7 @@ A static web page: TypeScript, Three.js, Vite. No server, no storage, no network
 | `src/loop.ts` | Turns display frames into game steps                                   | `core`                      |
 | `src/main.ts` | Wires everything, draws each frame                                     | all                         |
 
-ESLint accepts only the imports of this table in the four folders and in `src/loop.ts`, and refuses dynamic imports there; `tests/layers.test.ts` checks that it does. Test files may also import `vitest`. Inside its own layer, a file imports `./file`; anything else is written from the layer folder: `../core/file`, or `../../core/file` in a subfolder. `three` and the DOM are forbidden in `core` and `bot`, so both are tested without a browser.
+ESLint accepts only the imports of this table in the four folders and in `src/loop.ts`, and refuses dynamic imports there; `tests/layers.test.ts` checks that it does. Comments such as `eslint-disable` have no effect. Test files may also import `vitest`. Inside its own layer, a file imports `./file`; anything else is written from the layer folder: `../core/file`, or `../../core/file` in a subfolder. `three` and the DOM are forbidden in `core` and `bot`, so both are tested without a browser.
 
 ## Data model
 
