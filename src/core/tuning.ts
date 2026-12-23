@@ -34,6 +34,12 @@ export const STROKES = {
   slice: { speed: 4, spin: -110 },
 } as const;
 
+/**
+ * How hard a ball is hit, as a multiple of the speed of its stroke. `neutral` changes nothing. Up to
+ * `safe` the ball still lands on the aimed zone; above, the part in excess sends it out more and more often.
+ */
+export const POWER = { neutral: 1, safe: 1.2 } as const;
+
 /** Longest flight of a shot before its bounce. */
 export const MAX_FLIGHT = 1.2;
 

@@ -4,10 +4,11 @@ import { STEP } from './clock';
 import { IDLE, type PlayerInput, type Stroke } from './input';
 import { createRandom } from './random';
 import { newSet } from './score';
-import { createMatch, isSwinging, step, type MatchState } from './step';
+import { ballInHand } from './serve';
+import { createMatch, isSwinging, step, turned, type MatchState } from './step';
 import { withinReach } from './stroke';
 import { PLAYER_AREA, seenFrom, START_POSITION } from './table';
-import { BOT_SERVE, PLAYER_SPEED } from './tuning';
+import { BOT_SERVE, PLAYER_SPEED, SERVE_SPEEDS, STROKES as STYLES } from './tuning';
 import { ZONE_SIZE, zoneCentre, ZONES, type Zone } from './zones';
 
 const STROKES: Stroke[] = ['drive', 'slice', 'topspin'];
@@ -53,8 +54,12 @@ describe('R15: the serve of the player', () => {
     const sent = play(playerServes, { ...IDLE, aim, stroke });
     expect(sent.rally).toMatchObject({ hitter: 'player', serve: { type: 'struck' } });
     expect(sent.sides.player).toMatchObject({ target: aim, action: { type: 'ready' } });
+    expect(sent.rally.shot).toEqual({ stroke, power: 1 });
     // Topspin turns towards the net, slice away from it.
-    expect(Math.sign(sent.ball.spin.x)).toBe(stroke === 'slice' ? 1 : -1);
+    const { velocity, spin } = sent.ball;
+    expect(Math.sign(spin.x)).toBe(stroke === 'slice' ? 1 : -1);
+    expect(Math.hypot(spin.x, spin.z)).toBeCloseTo(Math.abs(STYLES[stroke].spin));
+    expect(Math.hypot(velocity.x, velocity.z)).toBeLessThanOrEqual(SERVE_SPEEDS[stroke]);
     const landed = untilBounced(sent);
     expect(landed.rally).toMatchObject({ serve: { type: 'crossing' }, netTouched: false });
     expectOnZone(landed, 'player', aim);
@@ -74,6 +79,18 @@ describe('R15: the serve of the player', () => {
     const served = play(walking, { ...IDLE, aim }, 0.6);
     expect(served.rally.serve?.type).not.toBe('held');
     expectOnZone(untilBounced(served), 'player', aim);
+  });
+});
+
+describe.each(['player', 'bot'] as const)('R15: the ball held by the %s', (side) => {
+  it('follows the server who walks back to the start position', () => {
+    const state = side === 'player' ? playerServes : botServes;
+    const position = seenFrom(side, { x: PLAYER_AREA.maxX, y: 0, z: PLAYER_AREA.maxZ });
+    const sides = { ...state.sides, [side]: { ...state.sides[side], position } };
+    const walking = play({ ...state, sides }, IDLE, 0.1);
+    const feet = seenFrom(side, walking.sides[side].position);
+    expect(feet.x).toBeGreaterThan(START_POSITION.x + 0.5);
+    expect(walking.ball).toEqual(turned(side, ballInHand(feet)));
   });
 });
 
