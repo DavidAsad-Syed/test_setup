@@ -27,8 +27,8 @@ function lastDrawing(): [Scene, PerspectiveCamera] {
   return call as [Scene, PerspectiveCamera];
 }
 
-/** The bot does not move in these tests. */
-const bot = { bot: { x: 0.3, y: 0, z: -2 }, botSwinging: false };
+/** The bot does not move in these tests, and nothing is charged. */
+const bot = { bot: { x: 0.3, y: 0, z: -2 }, botSwinging: false, charge: 0 };
 
 it('draws the player, the ball and the zone it receives, each time', () => {
   const { draw } = createScene(container);

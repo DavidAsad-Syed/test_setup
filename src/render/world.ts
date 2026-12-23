@@ -3,6 +3,7 @@ import { BALL_RADIUS, type Vec3 } from '../core/ball';
 import { isSwinging, type MatchState } from '../core/step';
 import { seenFrom, surfaceBelow, TABLE } from '../core/table';
 import { type Zone, ZONE_SIZE, zoneCentre } from '../core/zones';
+import { createGauge } from './gauge';
 import { createPlayer } from './player';
 
 /** What one frame shows. Positions are in metres, with the origin of `TABLE`. */
@@ -17,6 +18,8 @@ export interface View {
   ball: Vec3;
   /** The aimed zone, or null when there is none. */
   zone: Zone | null;
+  /** How full the gauge of the player is, from 0 to 1. */
+  charge: number;
 }
 
 const TOP_THICKNESS = 0.03;
@@ -36,6 +39,7 @@ export function viewOf(state: MatchState): View {
     botSwinging: isSwinging(state, 'bot'),
     ball: state.ball.position,
     zone: player.aim ?? player.target,
+    charge: player.charge.level,
   };
 }
 
@@ -70,7 +74,8 @@ export function createWorld(): { scene: THREE.Scene; update: (view: View) => voi
   zone.name = 'zone';
   // See-through shapes are sorted by distance: without this the zone can cover the shadow.
   zone.renderOrder = -1;
-  scene.add(player, bot, ball, shadow, zone);
+  const { gauge, show: showGauge } = createGauge();
+  scene.add(player, bot, ball, shadow, zone, gauge);
 
   return {
     scene,
@@ -82,6 +87,7 @@ export function createWorld(): { scene: THREE.Scene; update: (view: View) => voi
       const fromBot = seenFrom('bot', ball.position.clone().sub(bot.position));
       botSwingAt(view.botSwinging ? new THREE.Vector3().copy(fromBot) : null);
       shadow.position.set(view.ball.x, surfaceBelow(view.ball) + SHADOW_LIFT, view.ball.z);
+      showGauge(view.player, view.charge);
       zone.visible = view.zone !== null;
       if (view.zone) {
         const { x, z } = zoneCentre(view.zone);
