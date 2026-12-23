@@ -26,7 +26,7 @@ const FLOOR_LINE_LIFT = 0.001;
 const ZONE_LIFT = 0.002;
 const SHADOW_LIFT = 0.004;
 
-/** What a frame shows of `state`: the zone is the one aimed by the player. */
+/** What a frame shows of `state`: the zone is the one the player aims at, or else the target of their ball. */
 export function viewOf(state: MatchState): View {
   const { player, bot } = state.sides;
   return {
@@ -35,7 +35,7 @@ export function viewOf(state: MatchState): View {
     bot: bot.position,
     botSwinging: isSwinging(state, 'bot'),
     ball: state.ball.position,
-    zone: player.target,
+    zone: player.aim ?? player.target,
   };
 }
 

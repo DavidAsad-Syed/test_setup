@@ -1,47 +1,54 @@
 import type { Side, Vec3 } from './ball';
 import type { PlayerInput, Stroke } from './input';
 import { PLAYER_AREA, seenFrom, START_POSITION } from './table';
-import { PLAYER_SPEED, PREPARATION_TIME, RECOVERY_TIME } from './tuning';
-import type { Zone } from './zones';
+import { PLAYER_SPEED, RECOVERY_TIME } from './tuning';
+import { CENTRE, type Zone } from './zones';
 
 export type Action =
   | { type: 'ready' }
-  | { type: 'preparing'; stroke: Stroke; timeLeft: number }
-  | { type: 'recovering'; timeLeft: number };
+  | { type: 'preparing'; stroke: Stroke }
+  /** `next` is the stroke asked for meanwhile: it is prepared at the end. */
+  | { type: 'recovering'; timeLeft: number; next: Stroke | null };
 
 export type SideState = Readonly<{
   /** Where the feet are. */
   position: Vec3;
   action: Action;
-  /**
-   * The zone this side aims at while it holds the serve or prepares a stroke, then the target of its
-   * ball until the other side hits it or the rally is over.
-   */
+  /** The zone chosen for the next stroke, kept until that stroke is played (R10). */
+  aim: Zone | null;
+  /** The target of the ball it sent, until the other side hits it or the rally is over. */
   target: Zone | null;
 }>;
 
 export const READY: Action = { type: 'ready' };
 
-/** A side after `dt` seconds: it walks, prepares a stroke or recovers. */
+/** A side after `dt` seconds: it walks, and prepares a stroke or recovers meanwhile (R9). */
 export function moveSide(side: Side, state: SideState, input: PlayerInput, dt: number): SideState {
-  let action = afterTime(state.action, dt);
-  if (action.type === 'ready' && input.stroke) {
-    action = { type: 'preparing', stroke: input.stroke, timeLeft: PREPARATION_TIME };
-  }
-  if (action.type === 'preparing') return { ...state, action, target: input.aim };
-  const swungInTheAir = state.action.type === 'preparing';
+  const action = nextAction(state.action, input.stroke, dt);
   return {
+    ...state,
     position: seenFrom(side, walk(seenFrom(side, state.position), input.move, dt)),
     action,
-    target: swungInTheAir ? null : state.target,
+    aim: input.aim ?? state.aim ?? (action.type === 'preparing' ? CENTRE : null),
   };
 }
 
-function afterTime(action: Action, dt: number): Action {
-  if (action.type === 'ready') return action;
-  const timeLeft = action.timeLeft - dt;
-  if (timeLeft > 0) return { ...action, timeLeft };
-  return action.type === 'preparing' ? { type: 'recovering', timeLeft: RECOVERY_TIME } : READY;
+function nextAction(action: Action, asked: Stroke | null, dt: number): Action {
+  if (action.type === 'preparing') return action;
+  let stroke = asked;
+  if (action.type === 'recovering') {
+    stroke = action.next ?? asked;
+    const timeLeft = action.timeLeft - dt;
+    if (timeLeft > 0) return { ...action, timeLeft, next: stroke };
+  }
+  return stroke ? { type: 'preparing', stroke } : READY;
+}
+
+/** A side when the rally ends: a stroke still prepared is a swing in the air, which uses its aim (R9). */
+export function endRally(state: SideState): SideState {
+  if (state.action.type !== 'preparing') return { ...state, target: null };
+  const action: Action = { type: 'recovering', timeLeft: RECOVERY_TIME, next: null };
+  return { ...state, action, aim: null, target: null };
 }
 
 /** `position` is as the side that walks sees it, like `move`. */

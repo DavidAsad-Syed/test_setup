@@ -25,9 +25,6 @@ export const NORMAL: Level = {
 /** How long before the ball is in reach it prepares its stroke. */
 export const PREPARE_AHEAD = 0.3;
 
-/** The same while it still walks: a stroke stops it, so it waits until the last moment. */
-export const PREPARE_RUNNING = 0.1;
-
 /** How far to its side it likes to have the ball: further, it walks. */
 export const COMFORTABLE_SIDE = 0.25;
 

@@ -43,7 +43,7 @@ describe('R15: the serve of the player', () => {
     const aim = { side: 'left', depth: 'long' } as const;
     const waiting = play(playerServes, { ...IDLE, move: { x: -1, z: -1 }, aim }, 10);
     expect(waiting.ball).toEqual(playerServes.ball);
-    expect(waiting.sides.player).toMatchObject({ position: START_POSITION, target: aim });
+    expect(waiting.sides.player).toMatchObject({ position: START_POSITION, aim });
     expect(waiting.rally).toMatchObject({ hitter: 'player', serve: { type: 'held' }, end: null });
     expect(isSwinging(waiting, 'player')).toBe(false);
   });

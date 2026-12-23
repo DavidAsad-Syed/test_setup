@@ -1,5 +1,6 @@
-import { stepBall, type Ball, type Side, type Vec3 } from './ball';
+import { opponent, stepBall, type Ball, type Side, type Vec3 } from './ball';
 import { STEP } from './clock';
+import { turned, type MatchState } from './step';
 import { withinReach } from './stroke';
 import { PLAYER_AREA, seenFrom } from './table';
 import { REACH } from './tuning';
@@ -38,3 +39,21 @@ export function canReach(side: Side, feet: Vec3, speed: number, ball: Ball): boo
   }
   return false;
 }
+
+/** The same situation with the two sides exchanged. */
+export const mirrored = ({ sides, ball, rally, score }: MatchState): MatchState => ({
+  sides: {
+    player: { ...sides.bot, position: seenFrom('bot', sides.bot.position) },
+    bot: { ...sides.player, position: seenFrom('bot', sides.player.position) },
+  },
+  ball: turned('bot', ball),
+  rally: {
+    ...rally,
+    hitter: opponent(rally.hitter),
+    end: rally.end?.loser ? { ...rally.end, loser: opponent(rally.end.loser) } : rally.end,
+  },
+  score: {
+    points: { player: score.points.bot, bot: score.points.player },
+    firstServer: opponent(score.firstServer),
+  },
+});

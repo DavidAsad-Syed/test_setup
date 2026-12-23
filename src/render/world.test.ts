@@ -167,12 +167,15 @@ describe('the view of a match', () => {
   const match = createMatch();
   const { player, bot } = match.sides;
 
-  it('shows each side where it is, and the aimed zone of the player only', () => {
+  it('shows each side where it is, and the zone of the player only: the next aim, or else the target', () => {
     const zone = { side: 'left', depth: 'long' } as const;
     const state: MatchState = {
       ...match,
       sides: { player: { ...player, target: zone }, bot: { ...bot, target: null } },
     };
+    const again = { side: 'right', depth: 'short' } as const;
+    const aiming = { ...state.sides, player: { ...state.sides.player, aim: again } };
+    expect(viewOf({ ...state, sides: aiming }).zone).toEqual(again);
     expect(viewOf(state)).toEqual({
       player: player.position,
       swinging: false,

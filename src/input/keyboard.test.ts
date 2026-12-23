@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { IDLE } from '../core/input';
 import { createKeyboard } from './keyboard';
 
 function setup() {
@@ -17,23 +18,24 @@ function setup() {
   };
 }
 
-const IDLE = { move: { x: 0, z: 0 }, aim: { side: 'centre', depth: 'middle' }, stroke: null };
+const SHIFT = { shiftKey: true };
+const ARROWS = [
+  ['ArrowLeft', { x: -1, z: 0 }, { side: 'left', depth: 'middle' }],
+  ['ArrowRight', { x: 1, z: 0 }, { side: 'right', depth: 'middle' }],
+  ['ArrowUp', { x: 0, z: -1 }, { side: 'centre', depth: 'long' }],
+  ['ArrowDown', { x: 0, z: 1 }, { side: 'centre', depth: 'short' }],
+] as const;
 
-describe('R10: the arrows move and aim', () => {
-  it('asks for nothing when no key is pressed', () => {
+describe('R10: the arrows alone', () => {
+  it('ask for nothing when none is pressed', () => {
     expect(setup().keyboard.read()).toEqual(IDLE);
   });
 
-  it.each([
-    ['ArrowLeft', { x: -1, z: 0 }, { side: 'left', depth: 'middle' }],
-    ['ArrowRight', { x: 1, z: 0 }, { side: 'right', depth: 'middle' }],
-    ['ArrowUp', { x: 0, z: -1 }, { side: 'centre', depth: 'long' }],
-    ['ArrowDown', { x: 0, z: 1 }, { side: 'centre', depth: 'short' }],
-  ])('%s gives a direction and a target until released', (code, move, aim) => {
+  it.each(ARROWS)('%s moves without aiming until released', (code, move) => {
     const { keyboard, down, up } = setup();
     down(code);
-    expect(keyboard.read()).toEqual({ move, aim, stroke: null });
-    expect(keyboard.read()).toEqual({ move, aim, stroke: null });
+    expect(keyboard.read()).toEqual({ ...IDLE, move });
+    expect(keyboard.read()).toEqual({ ...IDLE, move });
     up(code);
     expect(keyboard.read()).toEqual(IDLE);
   });
@@ -46,6 +48,82 @@ describe('R10: the arrows move and aim', () => {
     down(first);
     down(second);
     expect(keyboard.read()).toEqual(IDLE);
+  });
+});
+
+describe('R10: the arrows with Shift', () => {
+  const LEFT_LONG = { side: 'left', depth: 'long' };
+
+  it.each(ARROWS)('%s aims without moving', (code, _, aim) => {
+    const { keyboard, down, up } = setup();
+    down('ShiftLeft', SHIFT);
+    expect(keyboard.read()).toEqual(IDLE);
+    down(code, SHIFT);
+    expect(keyboard.read()).toEqual({ ...IDLE, aim });
+    up(code, SHIFT);
+    expect(keyboard.read()).toEqual(IDLE);
+  });
+
+  it.each(ARROWS)(
+    '%s held before Shift stops moving and aims, then moves again',
+    (code, move, aim) => {
+      const { keyboard, down, up } = setup();
+      down(code);
+      down('ShiftRight', SHIFT);
+      expect(keyboard.read()).toEqual({ ...IDLE, aim });
+      up('ShiftRight');
+      expect(keyboard.read()).toEqual({ ...IDLE, move });
+      up(code);
+      expect(keyboard.read()).toEqual(IDLE);
+    },
+  );
+
+  it.each(['ArrowLeft', 'ArrowUp'])('keeps a diagonal when %s is released first', (first) => {
+    const { keyboard, down, up } = setup();
+    const last = first === 'ArrowLeft' ? 'ArrowUp' : 'ArrowLeft';
+    down('ArrowLeft', SHIFT);
+    down('ArrowUp', SHIFT);
+    up(first, SHIFT);
+    down(last, { ...SHIFT, repeat: true });
+    expect(keyboard.read().aim).toEqual(LEFT_LONG);
+    up(last, SHIFT);
+    expect(keyboard.read()).toEqual(IDLE);
+  });
+
+  it('follows the arrow that stays when the opposite one is released', () => {
+    const { keyboard, down, up } = setup();
+    down('ArrowLeft', SHIFT);
+    down('ArrowRight', SHIFT);
+    expect(keyboard.read().aim).toEqual({ side: 'centre', depth: 'middle' });
+    up('ArrowLeft', SHIFT);
+    expect(keyboard.read().aim).toEqual({ side: 'right', depth: 'middle' });
+  });
+
+  it('keeps a tap between two reads', () => {
+    const { keyboard, down, up } = setup();
+    down('ArrowLeft', SHIFT);
+    up('ArrowLeft', SHIFT);
+    up('ShiftLeft');
+    expect(keyboard.read()).toEqual({ ...IDLE, aim: { side: 'left', depth: 'middle' } });
+    expect(keyboard.read()).toEqual(IDLE);
+  });
+
+  it('is not stuck when one of two Shift keys is released without an event', () => {
+    const { keyboard, down, up } = setup();
+    down('ShiftLeft', SHIFT);
+    down('ShiftRight', SHIFT);
+    up('ShiftRight');
+    down('ArrowLeft');
+    expect(keyboard.read()).toEqual({ ...IDLE, move: { x: -1, z: 0 } });
+  });
+
+  it('is released with the arrows when the window loses the focus', () => {
+    const { keyboard, down, blur } = setup();
+    down('ArrowLeft', SHIFT);
+    blur();
+    expect(keyboard.read()).toEqual(IDLE);
+    down('ArrowUp');
+    expect(keyboard.read()).toEqual({ ...IDLE, move: { x: 0, z: -1 } });
   });
 });
 
@@ -76,17 +154,10 @@ describe('stroke keys', () => {
     expect(keyboard.read()).toEqual(IDLE);
   });
 
-  it('R10: gives the aim held at the read, not the one held at the press', () => {
-    const { keyboard, down, up } = setup();
-    down('ArrowLeft');
-    down('KeyF');
-    up('ArrowLeft');
-    down('ArrowUp');
-    expect(keyboard.read()).toEqual({
-      move: { x: 0, z: -1 },
-      aim: { side: 'centre', depth: 'long' },
-      stroke: 'topspin',
-    });
+  it('reads a stroke while Shift is held', () => {
+    const { keyboard, down } = setup();
+    down('KeyF', SHIFT);
+    expect(keyboard.read()).toEqual({ ...IDLE, stroke: 'topspin' });
   });
 
   it('delivers two quick presses in order, one per read', () => {

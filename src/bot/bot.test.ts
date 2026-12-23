@@ -8,7 +8,7 @@ import { newSet, winnerOf } from '../core/score';
 import { createMatch, step, type MatchState } from '../core/step';
 import { strike } from '../core/stroke';
 import { PLAYER_AREA, seenFrom, START_POSITION } from '../core/table';
-import { canReach } from '../core/testing';
+import { canReach, mirrored } from '../core/testing';
 import { PLAYER_SPEED } from '../core/tuning';
 import { ZONES, type Zone } from '../core/zones';
 import { createBot } from './bot';
@@ -135,6 +135,40 @@ describe('R18: the bot in a rally', () => {
   it('plays exactly the same rally with the same seed', () => {
     expect(rally(NORMAL, 30, 8)).toEqual(rally(NORMAL, 30, 8));
     expect(rally(NORMAL, 30, 8).state).not.toEqual(rally(NORMAL, 30, 9).state);
+  });
+});
+
+describe('R9: a player who asks for a stroke early', () => {
+  /** Share of the balls of the bot sent back by a player who walks well and strikes `delay` after its hit. */
+  function returned(delay: number): number {
+    const random = createRandom(5);
+    const bot = createBot(NORMAL);
+    const legs = createBot({ ...NORMAL, aimingError: 0 });
+    let state = start;
+    let sinceHit = Infinity;
+    const count = { sent: 0, back: 0 };
+    for (let i = 0; i < 60 / STEP; i++) {
+      const { hitter, serve } = state.rally;
+      const { move } = legs(mirrored(state), STEP, random);
+      const strikes = sinceHit <= delay && sinceHit + STEP > delay;
+      const serves = hitter === 'player' && serve?.type === 'held';
+      const player: PlayerInput = { ...IDLE, move, stroke: strikes || serves ? 'drive' : null };
+      state = step(state, { player, bot: bot(state, STEP, random) }, STEP, random);
+      sinceHit += STEP;
+      const { rally: now } = state;
+      if (now.serve?.type === 'held' || (now.hitter === hitter && serve?.type !== 'held')) continue;
+      if (now.hitter === 'bot') {
+        count.sent++;
+        sinceHit = 0;
+      } else if (!now.serve) count.back++;
+      if (winnerOf(state.score)) state = start;
+    }
+    expect(count.sent).toBeGreaterThan(20);
+    return count.back / count.sent;
+  }
+
+  it.each([0, 0.1, 0.2, 0.3, 0.4])('%f s after the hit reaches 80% of the balls', (delay) => {
+    expect(returned(delay)).toBeGreaterThanOrEqual(0.8);
   });
 });
 
