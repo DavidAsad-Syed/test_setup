@@ -6,7 +6,8 @@ const LAYERS = ['core', 'bot', 'input', 'render'];
 
 // Paths into `folders` of src/, plus those starting with one of `others` (regular expressions).
 // After its start, a path never climbs back up, enters another layer, or names main or (outside
-// render) three. No backslash either: Windows reads it as a slash.
+// render) three. No backslash either: Windows reads it as a slash. `[^]` is any character, line
+// breaks included.
 const importOnly = (folders, others = []) => {
   const starts = [`(\\.\\.?/)+(${folders.join('|')})(/|$)`, ...others].join('|');
   const layers = LAYERS.filter((layer) => !folders.includes(layer)).join('|');
@@ -17,7 +18,7 @@ const importOnly = (folders, others = []) => {
       {
         patterns: [
           {
-            regex: `^(?!(${starts})(?!.*\\\\|(.*/)?((\\.\\.|main(\\.ts)?${three})(/|$)|(${layers})/)))`,
+            regex: `^(?!(${starts})(?![^]*\\\\|([^]*/)?((\\.\\.|main(\\.ts)?${three})(/|$)|(${layers})/)))`,
             message:
               'Not allowed here. Write ./file, or ../<layer>/file for a layer that docs/ARCHITECTURE.md allows.',
           },
@@ -60,6 +61,10 @@ const layer = (name, folders, packages = []) => {
 
 export default tseslint.config(
   { ignores: ['dist', 'coverage', 'playwright-report', 'test-results'] },
+  // A comment such as `eslint-disable` changes nothing, and is reported.
+  { linterOptions: { noInlineConfig: true } },
+  // ESLint checks .js and .ts files by itself, but not .jsx.
+  { files: ['src/**/*.jsx'] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   ...layer('core', []),

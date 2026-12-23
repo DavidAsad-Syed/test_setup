@@ -9,7 +9,15 @@ const ALLOWED = {
   render: ['render', 'core', 'three'],
 };
 const PARTS = ['core', 'bot', 'input', 'render', 'main', 'loop'];
-const PACKAGES = ['three', 'three/addons/sample.js', 'vitest', 'node:fs', 'bot/sample'];
+const PACKAGES = [
+  'three',
+  'three/addons/sample.js',
+  'three-evil',
+  'vitest',
+  'vitest-evil',
+  'node:fs',
+  'bot/sample',
+];
 const BROWSER_FREE = ['core', 'bot'];
 const IMPURE = {
   'Math.random': 'no-restricted-properties',
@@ -61,6 +69,7 @@ describe.each(Object.entries(ALLOWED))('layer %s', (layer, allowed) => {
     ['a test', `${layer}/sample.test.ts`, '../'],
     ['a test in a subfolder', `${layer}/deep/sample.test.ts`, '../../'],
     ['a JavaScript file', `${layer}/sample.js`, '../'],
+    ['a JSX file', `${layer}/sample.jsx`, '../'],
   ])('from %s', (_, file, up) => {
     it.each(PARTS)('import of %s', async (part) => {
       const inside = [`${up}${part}/sample`, `${up}${part}/deep/sample.ts`];
@@ -83,6 +92,10 @@ describe.each(Object.entries(ALLOWED))('layer %s', (layer, allowed) => {
         './..\\main',
         './deep\\sample',
         `${up}core/..\\loop`,
+        // Nor does a line break or a line separator hide what follows it.
+        `./sample\n/../${up}loop`,
+        `./sample\u2028/../${up}loop`,
+        './deep\n\\sample',
       ];
       expect(await accepted(file, [...own, ...out])).toEqual(own);
     });
@@ -136,5 +149,18 @@ describe.each(BROWSER_FREE)('layer %s is deterministic and runs without a browse
     const code = `export const x = ${expression};\n`;
     expect(await problems(`${layer}/sample.ts`, code)).toEqual([rule]);
     expect(await problems(`${layer}/deep/sample.ts`, code)).toEqual([rule]);
+    // In JavaScript, `no-undef` may also report it.
+    expect(await problems(`${layer}/sample.js`, code)).toContain(rule);
+    expect(await problems(`${layer}/sample.jsx`, code)).toContain(rule);
   });
+});
+
+it.each([
+  '/* eslint-disable */',
+  '/* eslint-disable no-restricted-imports */',
+  '// eslint-disable-next-line no-restricted-imports',
+  '/* eslint no-restricted-imports: "off" */',
+])('a comment cannot switch off a rule: %s', async (comment) => {
+  const code = `${comment}\nexport { x } from '../bot/sample';\n`;
+  expect(await problems('core/sample.ts', code)).toContain('no-restricted-imports');
 });
